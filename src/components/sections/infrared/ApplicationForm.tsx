@@ -228,6 +228,11 @@ export function ApplicationForm({ onSubmit, onStepChange }: ApplicationFormProps
     const [stepSubmitting, setStepSubmitting] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [submitted, setSubmitted] = useState(false);
+    // Honeypot. A real applicant never sees this field and so never fills it;
+    // a script that posts every input it finds does. Filled = drop the
+    // submission silently and still show the confirmation, so whoever sent it
+    // has nothing to tune against.
+    const [companyFax, setCompanyFax] = useState("");
 
     // Phone number state (for contacts screen)
     const [countryCode, setCountryCode] = useState("");
@@ -390,6 +395,13 @@ export function ApplicationForm({ onSubmit, onStepChange }: ApplicationFormProps
         console.log("Form submitted!");
         setLoading(true);
         setError(null);
+
+        // Honeypot tripped: look exactly like a success, write nothing.
+        if (companyFax.trim()) {
+            setLoading(false);
+            setSubmitted(true);
+            return;
+        }
 
         // The agency site is what agent verification is checked against, so a
         // missing one leaves the applicant with no way through the primary
@@ -1162,6 +1174,17 @@ export function ApplicationForm({ onSubmit, onStepChange }: ApplicationFormProps
                                 style={{ width: '328px' }}
                             >
                                 <form onSubmit={handleSubmit} className="space-y-10 w-full flex flex-col items-center">
+                                    {/* Honeypot — off-screen, not announced, never autofilled. */}
+                                    <input
+                                        type="text"
+                                        name="company_fax"
+                                        value={companyFax}
+                                        onChange={(e) => setCompanyFax(e.target.value)}
+                                        tabIndex={-1}
+                                        autoComplete="off"
+                                        aria-hidden="true"
+                                        style={{ position: 'absolute', left: '-9999px', width: 1, height: 1, opacity: 0 }}
+                                    />
                                     <div className="w-full text-center space-y-6">
                                         <motion.p
                                             initial={{ opacity: 0, y: -10 }}

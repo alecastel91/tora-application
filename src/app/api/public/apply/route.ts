@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
+import { checkLimit, clientIp, recordEvent } from "@/lib/security";
 
 /**
  * Fallback path for submitting an application.
@@ -32,7 +33,14 @@ import { createClient } from "@supabase/supabase-js";
  *       form can trust the answer and show the error state when it must.
  *   M6. Never leaks internals to the client: errors are logged server-side and
  *       answered with a short generic message.
+ *   M7. Bounded per IP. This is the only apply path we can meter — the primary
+ *       one writes browser-to-Supabase and never touches our origin — so the
+ *       ceiling is generous on purpose: a blocked office network can still put
+ *       a whole team through, a script cannot fill the table from one address.
  */
+
+const APPLY_IP_LIMIT = 20;
+const APPLY_WINDOW_SECONDS = 60 * 60;
 
 // The browser-safe pair, used here on the server — see M1/M2.
 const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL || "";
@@ -67,6 +75,16 @@ export async function POST(request: Request) {
   if (!row.email) {
     return NextResponse.json({ error: "Invalid request" }, { status: 400 });
   }
+
+  // M7. An unreachable counter lets the application through — losing a real
+  // applicant costs more than the junk row this would have stopped.
+  const ip = clientIp(request);
+  const limit = await checkLimit("apply_fallback_ip", ip, APPLY_IP_LIMIT, APPLY_WINDOW_SECONDS);
+  if (!limit.allowed) {
+    console.warn(`[public/apply] rate limited: ${limit.count} in the window`);
+    return NextResponse.json({ error: "Too many requests" }, { status: 429 });
+  }
+  await recordEvent("apply_fallback_ip", ip);
 
   const table = (process.env.NEXT_PUBLIC_ENV_MODE || "production") === "test" ? "waitlist_test" : "waitlist";
   const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);

@@ -77,6 +77,34 @@ export interface Application {
     attribution?: RowAttribution;
 }
 
+/**
+ * Is this ADD_PROFILE row backed by an account that the application's OWN
+ * email owns?
+ *
+ * `existing_user_id` is written by the public apply form with the anon key, so
+ * anyone can submit a row that points at somebody else's account and asks for
+ * a profile on it. The backend refuses that outright (ACCOUNT_MISMATCH on
+ * invitation create), but until someone presses the button the dashboard would
+ * still show it as an ordinary "Additional Profile" — a forged row dressed as
+ * a routine one. The check here is the evidence the dashboard actually has:
+ * the same address appears on another row that reached INVITED or SIGNED_UP,
+ * which is how every genuine account in the waitlist came to exist.
+ *
+ * A false negative is survivable (the row is flagged, the admin looks closer);
+ * presenting a forged row as genuine is not.
+ */
+function addProfileAccountMatches(app: Application, all: Application[]): boolean {
+    if (!app.existing_user_id) return false;
+    const email = (app.email || "").trim().toLowerCase();
+    if (!email) return false;
+    return all.some(
+        (other) =>
+            other.id !== app.id &&
+            (other.email || "").trim().toLowerCase() === email &&
+            (other.status === "INVITED" || other.status === "SIGNED_UP")
+    );
+}
+
 export default function AdminDashboard() {
     const [isAuthenticated, setIsAuthenticated] = useState(false);
     const [password, setPassword] = useState("");
@@ -350,6 +378,20 @@ export default function AdminDashboard() {
         if (!confirm(`Send invitation to ${displayName}?`)) return;
 
         try {
+            // An ADD_PROFILE row whose account can't be matched to its own
+            // email is either a stale row or a forged one. The backend refuses
+            // the mismatch anyway, so this is about not letting it go out by
+            // reflex — see addProfileAccountMatches.
+            if (application.application_type === 'ADD_PROFILE'
+                && !addProfileAccountMatches(application, applications)) {
+                const proceed = confirm(
+                    `⚠️ This "Additional Profile" row points at an existing account, but no account for ${application.email} ` +
+                    `was found in the waitlist.\n\nAnyone can write that field on the apply form. ` +
+                    `The backend will refuse it if the account's email doesn't match.\n\nSend anyway?`
+                );
+                if (!proceed) return;
+            }
+
             // Check if this email already has an account in the backend.
             // The full waitlist is already loaded; filter client-side so we
             // don't hit the server for what we already have.
@@ -510,8 +552,17 @@ export default function AdminDashboard() {
      * safe (already-invited rows are skipped, not re-sent).
      */
     const handleInviteAll = async () => {
-        const approved = applications.filter(a => a.status === 'APPROVED');
-        if (approved.length === 0) return;
+        const allApproved = applications.filter(a => a.status === 'APPROVED');
+        // Unverified ADD_PROFILE rows never go out in a batch — they need a
+        // human look first, so they stay behind for the per-row button.
+        const approved = allApproved.filter(
+            a => a.application_type !== 'ADD_PROFILE' || addProfileAccountMatches(a, applications)
+        );
+        const held = allApproved.length - approved.length;
+        if (approved.length === 0) {
+            if (held > 0) alert(`${held} approved row(s) are "Additional Profile — unverified account". Invite those one by one after checking them.`);
+            return;
+        }
         const packages = approved.reduce<Record<string, number>>((acc, a) => {
             const p = a.application_type === 'ADD_PROFILE' ? 'ADD PROFILE' : (invitationPackages[a.id] || 'STANDARD');
             acc[p] = (acc[p] || 0) + 1;
@@ -520,6 +571,7 @@ export default function AdminDashboard() {
         const breakdown = Object.entries(packages).map(([p, n]) => `${n} × ${p}`).join(', ');
         if (!confirm(
             `Send invitations to ALL ${approved.length} approved applicants?\n\n` +
+            (held > 0 ? `${held} unverified "Additional Profile" row(s) are held back — invite those one by one.\n` : '') +
             `Packages: ${breakdown}\n` +
             `Access: ${approved.filter(a => a.application_type !== 'ADD_PROFILE' && fullAccess[a.id]).length} full now (friends), the rest profile-only until launch\n` +
             `(set each row's package dropdown first if it should not be STANDARD)\n\n` +
@@ -940,9 +992,18 @@ export default function AdminDashboard() {
                                                 {app.status || 'PENDING'}
                                             </span>
                                             {app.application_type === 'ADD_PROFILE' && (
-                                                <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-blue-500/20 text-blue-400 ml-2">
-                                                    Additional Profile
-                                                </span>
+                                                addProfileAccountMatches(app, applications) ? (
+                                                    <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-blue-500/20 text-blue-400 ml-2">
+                                                        Additional Profile
+                                                    </span>
+                                                ) : (
+                                                    <span
+                                                        className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-red-500/20 text-red-400 border border-red-500/40 ml-2"
+                                                        title="This row asks for a profile on an existing account, but no account for this email was found in the waitlist. Verify before inviting — the backend will refuse a mismatch."
+                                                    >
+                                                        Additional Profile — unverified account
+                                                    </span>
+                                                )
                                             )}
                                             {/* ACCEPTANCE CRITERIA (source badge)
                                                 J1. Always present, so a row is never ambiguous:
