@@ -34,12 +34,44 @@ async function googleFont(family: string, weight: number, text?: string): Promis
   }
 }
 
+const PHOTO_TIMEOUT_MS = 5000;
+const PHOTO_MAX_BYTES = 8 * 1024 * 1024;
+
+/**
+ * Avatars live in our own Supabase Storage, so that is the only place this
+ * will fetch from. The stored value is whatever a profile row holds, and old
+ * rows may still carry an address from elsewhere; following one would turn
+ * this public route into a fetcher for any URL an attacker can get into a
+ * profile — internal addresses included. Anything else renders as the card
+ * already renders a profile with no photo at all: the plain dark panel.
+ */
+function isOurStorageUrl(src: string): boolean {
+  const base = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  if (!base) return false;
+  try {
+    const url = new URL(src);
+    return (
+      url.protocol === "https:" &&
+      url.host === new URL(base).host &&
+      url.pathname.startsWith("/storage/v1/object/public/")
+    );
+  } catch {
+    return false;
+  }
+}
+
 /** The profile photo as a JPEG data URL (avatars are WebP, which the renderer can't read). */
 async function photoDataUrl(src: string, width: number, height: number): Promise<string | null> {
+  if (!isOurStorageUrl(src)) return null;
   try {
-    const res = await fetch(src);
+    const res = await fetch(src, { signal: AbortSignal.timeout(PHOTO_TIMEOUT_MS) });
     if (!res.ok) return null;
-    const jpg = await sharp(Buffer.from(await res.arrayBuffer())).resize(width, height, { fit: "cover", position: "attention" }).jpeg({ quality: 82 }).toBuffer();
+    const declared = Number(res.headers.get("content-length") || 0);
+    if (declared > PHOTO_MAX_BYTES) return null;
+    const bytes = Buffer.from(await res.arrayBuffer());
+    // Re-check: content-length is the sender's claim, byteLength is the fact.
+    if (bytes.byteLength > PHOTO_MAX_BYTES) return null;
+    const jpg = await sharp(bytes).resize(width, height, { fit: "cover", position: "attention" }).jpeg({ quality: 82 }).toBuffer();
     return `data:image/jpeg;base64,${jpg.toString("base64")}`;
   } catch {
     return null;
