@@ -1,5 +1,10 @@
 import { NextResponse } from "next/server";
 import { createAdminSessionToken, adminSession } from "@/lib/adminAuth";
+import { checkLimit, clientIp, recordEvent } from "@/lib/security";
+
+// Five wrong guesses from one address, then that address waits out the window.
+const FAIL_LIMIT = 5;
+const WINDOW_SECONDS = 15 * 60;
 
 export async function POST(request: Request) {
   const expected = process.env.ADMIN_PASSWORD;
@@ -22,6 +27,21 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Password required" }, { status: 400 });
   }
 
+  // A wrong guess used to cost 400ms and nothing else, so guesses could be run
+  // in parallel for as long as the attacker liked. Count them per IP instead.
+  // If the store is unreachable the attempt is allowed through: the password
+  // still has to be right, and failing closed would lock the founder out of
+  // the dashboard whenever Supabase hiccups.
+  const ip = clientIp(request);
+  const limit = await checkLimit("admin_login_fail", ip, FAIL_LIMIT, WINDOW_SECONDS);
+  if (!limit.allowed) {
+    console.warn(`[admin/login] locked out: ${limit.count} failures in the window`);
+    return NextResponse.json(
+      { error: "Too many attempts. Try again later." },
+      { status: 429 }
+    );
+  }
+
   // Two credentials, one endpoint: ADMIN_PASSWORD grants the full scope,
   // BETA_ADMIN_PASSWORD (Jenn) grants the beta-cockpit-only scope.
   const betaExpected = process.env.BETA_ADMIN_PASSWORD;
@@ -30,6 +50,8 @@ export async function POST(request: Request) {
   else if (betaExpected && constantTimeEquals(submitted, betaExpected)) scope = "beta";
 
   if (!scope) {
+    console.warn(`[admin/login] failed attempt (${limit.count + 1} in the window)`);
+    await recordEvent("admin_login_fail", ip);
     await new Promise((r) => setTimeout(r, 400));
     return NextResponse.json({ error: "Invalid password" }, { status: 401 });
   }
