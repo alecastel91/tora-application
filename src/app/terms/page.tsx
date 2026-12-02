@@ -71,6 +71,13 @@ export default function Terms() {
                     <p>
                         {t('terms_conduct_violation')}
                     </p>
+                    <p>
+                        {t('terms_conduct_zero_tolerance')}
+                    </p>
+                    <p>
+                        {t('terms_conduct_report')}{" "}
+                        <a href="mailto:support@torahub.io" className="text-infrared hover:underline">support@torahub.io</a>
+                    </p>
 
                     <h3 className="text-white font-semibold text-lg mt-8 font-tech">{t('terms_bookings_title')}</h3>
                     <p>
