@@ -218,6 +218,7 @@
     "body": "{{firstName}}さん、{{planName}}のサブスクリプションが有効になりました。",
     "price": "料金：{{amount}}",
     "renewal": "次回更新日：{{date}}",
+    "trial": "{{date}}まで無料、その後は{{amount}}です。",
     "note": "サブスクリプションの管理や解約は、アプリの「設定」からいつでも行えます。"
   },
   "bookingCompleted": {
@@ -272,6 +273,15 @@
     "button": "Premiumにアップグレード",
     "note": "自動で請求されることはありません。カードが使われるのは、ご自身でサブスクリプションを選んだ場合のみです。",
     "footReason": "このメールは、無料のPremium期間が終了間近の方にお送りしています。"
+  },
+  "trialEnding": {
+    "subject.days": "TORA Premiumの無料期間はあと{{days}}日で終了します",
+    "subject.tomorrow": "TORA Premiumの無料期間は明日で終了します",
+    "heading": "初回のお支払いは{{date}}です",
+    "lead": "{{firstName}}さん、{{planName}}の無料期間は{{date}}に終了します。その後は登録済みのカードに{{amount}}が請求され、プランはそのまま継続されます。",
+    "note": "解約する場合は、{{date}}までにアプリの「設定」から手続きいただければ、料金は一切発生しません。",
+    "button": "プランを管理",
+    "footReason": "このメールは、TORA Premiumの無料期間が終了間近の方にお送りしています。"
   },
   "subscriptionCanceled": {
     "subject": "TORAのサブスクリプションが解約されました",

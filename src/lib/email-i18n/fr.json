@@ -218,6 +218,7 @@
     "body": "Bonjour {{firstName}}, votre abonnement {{planName}} est désormais actif.",
     "price": "Prix : {{amount}}",
     "renewal": "Prochain renouvellement : {{date}}",
+    "trial": "Gratuit jusqu'au {{date}}, puis {{amount}}.",
     "note": "Vous pouvez gérer ou résilier votre abonnement à tout moment depuis les Paramètres de l'application."
   },
   "bookingCompleted": {
@@ -272,6 +273,15 @@
     "button": "Passer à Premium",
     "note": "Rien n'est prélevé automatiquement. Votre carte n'est utilisée que si vous choisissez de vous abonner.",
     "footReason": "Vous recevez cet e-mail car votre Premium offert arrive à son terme."
+  },
+  "trialEnding": {
+    "subject.days": "Votre Premium TORA offert se termine dans {{days}} jours",
+    "subject.tomorrow": "Votre Premium TORA offert se termine demain",
+    "heading": "Votre premier prélèvement aura lieu le {{date}}",
+    "lead": "Bonjour {{firstName}}, votre période offerte {{planName}} se termine le {{date}}. Nous prélèverons ensuite {{amount}} sur la carte que vous avez enregistrée, et votre abonnement continuera sans interruption.",
+    "note": "Vous avez changé d'avis ? Résiliez avant le {{date}} depuis les Paramètres et rien ne sera prélevé.",
+    "button": "Gérer mon abonnement",
+    "footReason": "Vous recevez cet e-mail car votre période TORA Premium offerte arrive à son terme."
   },
   "subscriptionCanceled": {
     "subject": "Votre abonnement TORA a été résilié",

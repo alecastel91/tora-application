@@ -218,6 +218,7 @@
     "body": "Olá, {{firstName}}, sua assinatura {{planName}} agora está ativa.",
     "price": "Preço: {{amount}}",
     "renewal": "Próxima renovação: {{date}}",
+    "trial": "Grátis até {{date}}, depois {{amount}}.",
     "note": "Você pode gerenciar ou cancelar sua assinatura a qualquer momento em Configurações, no app."
   },
   "bookingCompleted": {
@@ -272,6 +273,15 @@
     "button": "Assine o Premium",
     "note": "Nada é cobrado automaticamente. Seu cartão só é usado se você decidir assinar.",
     "footReason": "Você está recebendo este email porque seu Premium gratuito está terminando."
+  },
+  "trialEnding": {
+    "subject.days": "Seu TORA Premium gratuito termina em {{days}} dias",
+    "subject.tomorrow": "Seu TORA Premium gratuito termina amanhã",
+    "heading": "Sua primeira cobrança será em {{date}}",
+    "lead": "Olá, {{firstName}}! Seu período gratuito do {{planName}} termina em {{date}}. A partir daí, cobraremos {{amount}} no cartão que você salvou, e seu plano continua sem interrupção.",
+    "note": "Mudou de ideia? Cancele antes de {{date}} em Configurações e nada será cobrado.",
+    "button": "Gerenciar meu plano",
+    "footReason": "Você está recebendo este email porque seu período gratuito do TORA Premium está terminando."
   },
   "subscriptionCanceled": {
     "subject": "Sua assinatura da TORA foi cancelada",

@@ -218,6 +218,7 @@
     "body": "Ciao {{firstName}}, il tuo abbonamento {{planName}} ora è attivo.",
     "price": "Prezzo: {{amount}}",
     "renewal": "Prossimo rinnovo: {{date}}",
+    "trial": "Gratis fino al {{date}}, poi {{amount}}.",
     "note": "Puoi gestire o annullare il tuo abbonamento in qualsiasi momento da Impostazioni nell'app."
   },
   "bookingCompleted": {
@@ -272,6 +273,15 @@
     "button": "Passa a Premium",
     "note": "Non viene addebitato nulla in automatico. La tua carta viene usata solo se scegli di abbonarti.",
     "footReason": "Ricevi questa email perché il tuo Premium gratuito sta per scadere."
+  },
+  "trialEnding": {
+    "subject.days": "Il tuo TORA Premium gratuito scade tra {{days}} giorni",
+    "subject.tomorrow": "Il tuo TORA Premium gratuito scade domani",
+    "heading": "Il primo addebito sarà il {{date}}",
+    "lead": "Ciao {{firstName}}, il tuo periodo gratuito {{planName}} termina il {{date}}. Da quel giorno addebiteremo {{amount}} sulla carta che hai salvato e il tuo piano continuerà senza interruzioni.",
+    "note": "Hai cambiato idea? Annulla prima del {{date}} da Impostazioni e non ti verrà addebitato nulla.",
+    "button": "Gestisci il piano",
+    "footReason": "Ricevi questa email perché il tuo periodo gratuito di TORA Premium sta per scadere."
   },
   "subscriptionCanceled": {
     "subject": "Il tuo abbonamento TORA è stato annullato",

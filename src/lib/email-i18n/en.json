@@ -283,6 +283,7 @@
     "body": "Hi {{firstName}}, your {{planName}} subscription is now active.",
     "price": "Price: {{amount}}",
     "renewal": "Next renewal: {{date}}",
+    "trial": "Free until {{date}}, then {{amount}}.",
     "note": "You can manage or cancel your subscription anytime from Settings in the app."
   },
   "bookingCompleted": {
@@ -367,6 +368,20 @@
     "button": "Upgrade to Premium",
     "note": "Nothing is charged automatically. Your card is only used if you choose to subscribe.",
     "footReason": "You are receiving this because your complimentary Premium is ending."
+  },
+  "trialEnding": {
+    "_meta": [
+      "Free period ending (card saved)",
+      "7 days before a free period on a saved card turns into the first charge",
+      "backend · operational"
+    ],
+    "subject.days": "Your free TORA Premium ends in {{days}} days",
+    "subject.tomorrow": "Your free TORA Premium ends tomorrow",
+    "heading": "Your first charge is on {{date}}",
+    "lead": "Hi {{firstName}}, your free {{planName}} period ends on {{date}}. From then on we charge {{amount}} to the card you saved, and your plan continues without interruption.",
+    "note": "Changed your mind? Cancel before {{date}} in Settings and nothing is charged.",
+    "button": "Manage your plan",
+    "footReason": "You are receiving this because your free TORA Premium period is ending."
   },
   "subscriptionCanceled": {
     "_meta": [
