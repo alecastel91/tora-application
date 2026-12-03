@@ -317,7 +317,7 @@ Gmail iOS auto-inverts dark emails for some users in light mode — discovered t
 
 ### Admin Dashboard: GDPR + Row Cleanup
 - **`Delete (GDPR)` button** (red, action column bottom) — shows a dry-run preview of all records that would be wiped (user + profiles + deals + tours + invitations + waitlist) and asks for confirmation before deletion. Backed by `POST /api/admin/delete-user` proxy → `tora-backend-sql /api/admin/delete-user`. Use only for genuine GDPR Article 17 requests.
-- **Small `X` button** (top-right of each row, faint gray) — removes only that single waitlist row. Does NOT touch the user account, profiles, deals, or other rows for the same email. Use for duplicates / spam / test data. Backed by `POST /api/admin/delete-waitlist-row`.
+- **Small `X` button** (bottom-right of each row, faint gray) — removes only that single waitlist row. Does NOT touch the user account, profiles, deals, or other rows for the same email. Use for duplicates / spam / test data. Backed by `POST /api/admin/delete-waitlist-row`.
 - Both endpoints are protected by the existing admin middleware (httpOnly session cookie) and forward to Railway with `INVITATION_API_KEY`.
 
 ### Phase 2: Secrets Hygiene
