@@ -1,6 +1,7 @@
 'use client';
 
 import React, { createContext, useContext, useState, useEffect } from 'react';
+import EN_TRANSLATIONS from '@/translations/EN.json';
 
 export type LanguageCode = 'CN' | 'EN' | 'ES' | 'FR' | 'IT' | 'JP' | 'KR' | 'PT';
 
@@ -14,25 +15,39 @@ const LanguageContext = createContext<LanguageContextType | undefined>(undefined
 
 export function LanguageProvider({ children }: { children: React.ReactNode }) {
   const [language, setLanguageState] = useState<LanguageCode>('EN');
-  const [translations, setTranslations] = useState<Record<string, string>>({});
+  // English is imported statically, not fetched, so it is already here on the
+  // very first render — on the server too. With an empty initial map `t()`
+  // returned the key itself, so every page was prerendered as a wall of
+  // `home_why_lead`-style identifiers: that is what crawlers and link previews
+  // read, and what a visitor saw for a frame before the catalog arrived.
+  // The other seven are still loaded on demand by the effect below.
+  const [translations, setTranslations] = useState<Record<string, string>>(EN_TRANSLATIONS);
 
   // Load translations when language changes
   useEffect(() => {
+    if (language === 'EN') {
+      setTranslations(EN_TRANSLATIONS);
+      return;
+    }
+    // English now applies synchronously, so a slow catalog must not land after
+    // the visitor has already switched away from it: pick JP on a bad
+    // connection, go back to EN before the chunk arrives, and without this
+    // guard the late answer would leave Japanese text on a page that says EN.
+    let cancelled = false;
     async function loadTranslations() {
       try {
         const trans = await import(`@/translations/${language}.json`);
-        setTranslations(trans.default);
+        if (!cancelled) setTranslations(trans.default);
       } catch (error) {
         console.error(`Failed to load translations for ${language}:`, error);
-        // Fallback to English if translation fails
-        if (language !== 'EN') {
-          const fallback = await import(`@/translations/EN.json`);
-          setTranslations(fallback.default);
-        }
+        // Fall back to English, which is already in memory. Only the other
+        // seven reach this branch: EN returned above.
+        if (!cancelled) setTranslations(EN_TRANSLATIONS);
       }
     }
 
     loadTranslations();
+    return () => { cancelled = true; };
   }, [language]);
 
   // Load saved language preference on mount. This effect must run BEFORE the
