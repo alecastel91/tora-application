@@ -4,11 +4,12 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "node scripts/check-prices.js && next build",
     "start": "next start",
     "lint": "eslint",
     "sync-email-copy": "cp ../tora-backend/src/services/email-i18n/*.json src/lib/email-i18n/",
-    "prepare": "husky"
+    "prepare": "husky",
+    "check:prices": "node scripts/check-prices.js"
   },
   "dependencies": {
     "@react-three/drei": "^10.7.7",

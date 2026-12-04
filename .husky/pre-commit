@@ -17,3 +17,11 @@ if ! gitleaks protect --staged --no-banner --redact; then
   echo "   git commit --no-verify"
   exit 1
 fi
+
+# The JP seller disclosure must state the price we actually charge: compare it
+# to tora-backend's pricing.js. Skips silently when the sibling repo is absent.
+if ! node scripts/check-prices.js; then
+  echo ""
+  echo "Commit blocked: /tokushoho and pricing.js disagree about a price."
+  exit 1
+fi
