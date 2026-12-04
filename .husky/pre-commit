@@ -1,4 +1,15 @@
 #!/usr/bin/env sh
+
+# The JP seller disclosure must state the price we actually charge: compare it
+# to tora-backend's pricing.js. First, because the secret scan below leaves
+# early on a machine without gitleaks. Skips with a notice when the sibling
+# repo is absent.
+if ! node scripts/check-prices.js; then
+  echo ""
+  echo "Commit blocked: /tokushoho and pricing.js disagree about a price."
+  exit 1
+fi
+
 # Block commits that introduce secrets. Scans only staged changes (fast).
 # Bypass with `git commit --no-verify` if you must (e.g., editing
 # .gitleaksignore itself).
@@ -15,13 +26,5 @@ if ! gitleaks protect --staged --no-banner --redact; then
   echo "   Remove the secret OR if it is a known false positive, add its"
   echo "   fingerprint to .gitleaksignore. To bypass intentionally:"
   echo "   git commit --no-verify"
-  exit 1
-fi
-
-# The JP seller disclosure must state the price we actually charge: compare it
-# to tora-backend's pricing.js. Skips silently when the sibling repo is absent.
-if ! node scripts/check-prices.js; then
-  echo ""
-  echo "Commit blocked: /tokushoho and pricing.js disagree about a price."
   exit 1
 fi
