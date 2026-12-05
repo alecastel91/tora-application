@@ -27,17 +27,23 @@
  * It reads the sibling backend checkout when it is there and skips with a
  * notice when it is not, because Vercel builds this repo alone. The backend
  * runs it too (__tests__/tokushoho-prices-twin.test.js), so a price changed
- * there fails there, before anyone thinks of this page.
+ * there fails there, before anyone thinks of this page. It names itself in
+ * TORA_BACKEND, because the checkout being tested is not always the sibling
+ * (a worktree); a backend named that way and missing is a failure, not a skip.
  */
 const fs = require('fs');
 const path = require('path');
 const { execFileSync } = require('child_process');
 
-const BACKEND = path.resolve(__dirname, '../../tora-backend');
+const BACKEND = path.resolve(process.env.TORA_BACKEND || path.join(__dirname, '../../tora-backend'));
 const PRICING = path.join(BACKEND, 'src/config/pricing.js');
 const PAGE = path.resolve(__dirname, '../src/app/tokushoho/page.tsx');
 
 if (!fs.existsSync(PRICING)) {
+  if (process.env.TORA_BACKEND) {
+    console.error(`check:prices — TORA_BACKEND names ${BACKEND}, which has no src/config/pricing.js`);
+    process.exit(1);
+  }
   console.log(`check:prices — skipped, no sibling backend checkout at ${PRICING}`);
   process.exit(0);
 }
@@ -51,8 +57,14 @@ function fail() {
   process.exit(1);
 }
 
-// Comments are not what a consumer reads, and they mention prices too.
-const source = fs.readFileSync(PAGE, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+// Comments are not what a consumer reads, and they mention prices too. Only
+// comments that open a line or a JSX `{/* */}` are removed: `/*` anywhere else
+// may sit inside a string ("image/*") and would hide everything up to the next
+// `*/` from this check.
+const source = fs.readFileSync(PAGE, 'utf8')
+  .replace(/^\s*\/\*[\s\S]*?\*\//gm, '')
+  .replace(/\{\/\*[\s\S]*?\*\/\}/g, '')
+  .replace(/^\s*\/\/.*$/gm, '');
 const literal = /^const PRICES = (\{[\s\S]*?^\});$/m.exec(source);
 let prices;
 try { prices = JSON.parse(literal[1]); } catch {
@@ -64,7 +76,8 @@ const markup = source.replace(literal[0], '');
 const CURRENCY_OF = { '¥': 'JPY', '€': 'EUR', '$': 'USD', 日本円: 'JPY', ユーロ: 'EUR', 米ドル: 'USD' };
 const PLANS = { member: { prices: MEMBER, heading: 'TORA Premium' }, agent: { prices: AGENT, heading: 'エージェント' } };
 const INTERVALS = { 月額: 'monthly', 年額: 'yearly' };
-const AMOUNT = /([¥€$])([0-9][0-9,]*(?:\.[0-9]+)?)/g;
+// Thousands are grouped by three or not at all: `¥34,80` is not 3,480 yen.
+const AMOUNT = /([¥€$])((?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?:\.[0-9]+)?)/g;
 const AMOUNT_ONLY = new RegExp(`^${AMOUNT.source}$`);
 
 let compared = 0;
@@ -86,7 +99,7 @@ if (columns.length !== CURRENCIES.length || CURRENCIES.some((c) => !columns.incl
 const shown = [...markup.matchAll(/<div className="mb-2 text-white">([^<]+)<\/div>\s*<PriceTable rows=\{PRICES\.(\w+)\} \/>/g)];
 for (const [plan, { prices: want, heading }] of Object.entries(PLANS)) {
   const rows = Array.isArray(prices[plan]) ? prices[plan] : [];
-  if (rows.map((r) => r[0]).join() !== Object.keys(INTERVALS).join()) {
+  if (!rows.every(Array.isArray) || rows.map((r) => r[0]).join() !== Object.keys(INTERVALS).join()) {
     problems.push(`PRICES.${plan} is not exactly a 月額 row and a 年額 row`);
     continue;
   }
@@ -126,7 +139,7 @@ if (extras.length !== columns.length || extras.some((range) => !Array.isArray(ra
 // ── Agency bands: who gets which percentage, not merely that "10" and "20" appear
 // A band is those two numbers and nothing else: a third field would be a
 // figure this check never compared, one `{SMALL_AGENCY.x}` away from the page.
-const bands = (list) => (Array.isArray(list) ? list : []).map(({ minAgents, percentOff, ...rest }) =>
+const bands = (list) => (Array.isArray(list) ? list : []).map((band) => band ?? {}).map(({ minAgents, percentOff, ...rest }) =>
   `${minAgents}+ agents ${percentOff}%${Object.keys(rest).length ? ` (and ${Object.keys(rest).join(', ')})` : ''}`).join(', ');
 const wantBands = bands(Object.values(AGENCY_COUPONS).map(({ minAgents, percentOff }) => ({ minAgents, percentOff })).sort((a, b) => a.minAgents - b.minAgents));
 if (bands(prices.agency) !== wantBands) problems.push(`agency bands: the page says ${bands(prices.agency) || 'nothing'}; pricing.js says ${wantBands}`);
@@ -151,10 +164,13 @@ for (const key of Object.keys(prices)) {
 
 // ── Nothing may be a price without having been compared: not in the constant
 // (a field or a cell this script does not look at), not outside it. Outside,
-// a bare currency symbol counts too — `€{anything}` is a price being built.
+// a bare currency symbol counts too — `€{anything}` is a price being built —
+// and so do the full-width forms a Japanese page is likely to use (￥, ３,４８０円)
+// and a currency code written before the number.
 const inConstant = literal[1].match(AMOUNT)?.length ?? 0;
 if (inConstant !== compared) problems.push(`PRICES holds ${inConstant} amounts and ${compared} were compared — one of them sits where this check does not look`);
-for (const [stray] of rest.matchAll(/[¥€$][0-9.,]*|[0-9][0-9.,]*\s*(?:[%％円]|ユーロ|ドル|EUR|USD|JPY)/g)) problems.push(`the page shows ${stray} outside PRICES`);
+const STRAY = /[¥€$￥＄][0-9０-９.,，]*|[0-9０-９][0-9０-９.,，]*\s*(?:[%％円]|ユーロ|ドル|EUR|USD|JPY)|(?:EUR|USD|JPY)\s*[0-9０-９]/g;
+for (const [stray] of rest.matchAll(STRAY)) problems.push(`the page shows ${stray} outside PRICES`);
 
 if (problems.length) fail();
 
