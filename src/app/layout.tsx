@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { Orbitron, Rajdhani, Inter, Space_Grotesk } from "next/font/google";
 import localFont from "next/font/local";
 import Script from "next/script";
 import { AttributionCapture } from "@/components/AttributionCapture";
@@ -7,28 +6,36 @@ import { Analytics } from "@vercel/analytics/next";
 import "./globals.css";
 import { LanguageProvider } from "@/contexts/LanguageContext";
 
-const orbitron = Orbitron({
+// The Google fonts are kept here instead of being fetched at build time: since
+// December 2026 Google answers the build with /l/font?kit=… URLs that Next's
+// Turbopack cannot resolve, and the build failed.
+// Latin subset only, as before; each folder holds the font's OFL licence.
+// Orbitron, Inter and Space Grotesk are variable fonts: one file, the weight
+// range the site used.
+const orbitron = localFont({
   variable: "--font-orbitron",
-  subsets: ["latin"],
-  weight: ["400", "900"],
+  src: [{ path: "./fonts/orbitron/Orbitron-latin.woff2", weight: "400 900", style: "normal" }],
 });
 
-const rajdhani = Rajdhani({
+const rajdhani = localFont({
   variable: "--font-rajdhani",
-  subsets: ["latin"],
-  weight: ["300", "400", "500", "600", "700"],
+  src: [
+    { path: "./fonts/rajdhani/Rajdhani-Light-latin.woff2", weight: "300", style: "normal" },
+    { path: "./fonts/rajdhani/Rajdhani-Regular-latin.woff2", weight: "400", style: "normal" },
+    { path: "./fonts/rajdhani/Rajdhani-Medium-latin.woff2", weight: "500", style: "normal" },
+    { path: "./fonts/rajdhani/Rajdhani-SemiBold-latin.woff2", weight: "600", style: "normal" },
+    { path: "./fonts/rajdhani/Rajdhani-Bold-latin.woff2", weight: "700", style: "normal" },
+  ],
 });
 
-const inter = Inter({
+const inter = localFont({
   variable: "--font-inter",
-  subsets: ["latin"],
-  weight: ["300", "400", "500", "600"],
+  src: [{ path: "./fonts/inter/Inter-latin.woff2", weight: "300 600", style: "normal" }],
 });
 
-const spaceGrotesk = Space_Grotesk({
+const spaceGrotesk = localFont({
   variable: "--font-space-grotesk",
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
+  src: [{ path: "./fonts/space-grotesk/SpaceGrotesk-latin.woff2", weight: "400 700", style: "normal" }],
 });
 
 // Used selectively on the home tagline, the Apply CTA, and subpage subtitles.
