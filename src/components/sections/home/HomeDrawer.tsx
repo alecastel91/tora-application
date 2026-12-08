@@ -9,16 +9,12 @@ import {
   type ReactNode,
 } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { ROLE_COLORS } from "@/components/sections/shared/pageParts";
 
 /* ---------------------------------------------------------------- content */
 
 const INFRARED = "#FF3366";
-const ROLE_COLOR: Record<string, string> = {
-  artist: "#6B5FFF",
-  agent: "#00C875",
-  promoter: "#FFB800",
-  venue: "#FF5757",
-};
+const ROLE_COLOR = ROLE_COLORS;
 
 export type DrawerItem = {
   kind: "role" | "feature";

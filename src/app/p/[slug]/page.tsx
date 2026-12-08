@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { notFound, permanentRedirect } from "next/navigation";
+import { ROLE_COLORS } from "@/lib/roleColors";
 import type { ReactNode } from "react";
 import {
   APP_URL, SITE, STORE_LABEL,
@@ -45,10 +46,10 @@ const place = (p: { city: string | null; country: string | null }) => [p.city, p
 const roleLabel = (role: string) => role.charAt(0) + role.slice(1).toLowerCase();
 // Role dot colours = the app's (tora-app utils/roles.js); the button each role's page offers.
 const ROLE = {
-  ARTIST: { label: "artist", color: "#6B5FFF", cta: "book" },
-  AGENT: { label: "agent", color: "#00C875", cta: "book" },
-  PROMOTER: { label: "promoter", color: "#FFB800", cta: "connect" },
-  VENUE: { label: "venue", color: "#FF5757", cta: null },
+  ARTIST: { label: "artist", color: ROLE_COLORS.ARTIST, cta: "book" },
+  AGENT: { label: "agent", color: ROLE_COLORS.AGENT, cta: "book" },
+  PROMOTER: { label: "promoter", color: ROLE_COLORS.PROMOTER, cta: "connect" },
+  VENUE: { label: "venue", color: ROLE_COLORS.VENUE, cta: null },
 } as const;
 const PLAY_STYLES = ["DJ_SET", "VINYL", "HYBRID", "LIVE"] as const;
 type PlayStyle = (typeof PLAY_STYLES)[number];
@@ -236,8 +237,8 @@ export default async function PublicProfilePage({ params }: Params) {
           {p.representedBy.map((a) => (
             <div key={`${a.name}-${a.agency}`} className="flex items-center gap-3 rounded-xl border border-[#22222B] bg-[#101015] px-3.5 py-3">
               {a.avatar
-                ? <Img src={a.avatar} className="h-11 w-11 shrink-0 rounded-full border-2 border-[#00C875] object-cover" />
-                : <span className="h-11 w-11 shrink-0 rounded-full border-2 border-[#00C875] bg-[#1C1C24]" aria-hidden="true" />}
+                ? <Img src={a.avatar} className="h-11 w-11 shrink-0 rounded-full border-2 border-[#43E97B] object-cover" />
+                : <span className="h-11 w-11 shrink-0 rounded-full border-2 border-[#43E97B] bg-[#1C1C24]" aria-hidden="true" />}
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm font-semibold text-[#F4F4F6]">{a.name}</span>
                 <span className="block truncate text-xs text-[#8A8A99]">{[a.agency, place(a)].filter(Boolean).join(" · ")}</span>

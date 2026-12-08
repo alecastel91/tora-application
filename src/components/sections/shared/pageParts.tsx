@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, useState, useRef, type ReactNode } from "react";
+import { ROLE_COLORS as APP_ROLE_COLORS } from "@/lib/roleColors";
 import Link from "next/link";
 import Image from "next/image";
 import { AnimatePresence, motion, useReducedMotion, useScroll, useTransform } from "framer-motion";
@@ -18,19 +19,12 @@ const EASE = [0.16, 1, 0.3, 1] as const;
 const display = { fontFamily: "var(--font-rajdhani), var(--font-space-grotesk), sans-serif" };
 const body = { fontFamily: "var(--font-space-grotesk), sans-serif" };
 
-/**
- * The rendered role palette, and the photograph that carries each role.
- *
- * Both were written out in five files and three files respectively, in a repo
- * where the role colours have already gone wrong once by being copied from a
- * stale table. These values are the pixel-verified ones; a different set lives
- * in src/lib/roleColors.ts for admin views and must never be consolidated onto.
- */
+/** The role palette (src/lib/roleColors.ts) keyed the way these pages name roles, and the photograph that carries each role. */
 export const ROLE_COLORS = {
-  artist: "#6B5FFF",
-  agent: "#00C875",
-  promoter: "#FFB800",
-  venue: "#FF5757",
+  artist: APP_ROLE_COLORS.ARTIST,
+  agent: APP_ROLE_COLORS.AGENT,
+  promoter: APP_ROLE_COLORS.PROMOTER,
+  venue: APP_ROLE_COLORS.VENUE,
 } as const;
 
 export type RoleId = keyof typeof ROLE_COLORS;

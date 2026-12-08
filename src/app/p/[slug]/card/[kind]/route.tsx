@@ -3,9 +3,10 @@ import { ImageResponse } from "next/og";
 import sharp from "sharp";
 import { cleanSlug, fetchPublicProfile } from "@/lib/publicProfile";
 import { TORA_LOGO } from "./logo";
+import { ROLE_COLORS } from "@/lib/roleColors";
 
-// The app's role colours (tora-app utils/roles.js), as on the page itself.
-const ROLE_DOT: Record<string, string> = { ARTIST: "#6B5FFF", AGENT: "#00C875", PROMOTER: "#FFB800", VENUE: "#FF5757" };
+// The app's role colours, as on the page itself.
+const ROLE_DOT = ROLE_COLORS;
 
 /* GET /p/<slug>/card/story | post | og — the artist's page as an image to
    share: a 1080×1920 Instagram story, a 1080×1350 feed post, or the

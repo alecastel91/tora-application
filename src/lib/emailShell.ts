@@ -22,7 +22,7 @@ const ASSETS = process.env.EMAIL_ASSETS_URL || 'https://www.torahub.io/email-ass
 const FONT = "Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
 const CRIMSON = '#DE2A57';
 const C = { bg: '#0A0A0C', inset: '#0C0C11', line: '#1E1E26', text: '#F2F2F5', mute: '#9A9AA8', dim: '#62626E' };
-export const ROLE_COLOR: Record<string, string> = { ARTIST: '#6B5FFF', AGENT: '#00C875', PROMOTER: '#FFB800', VENUE: '#FF5757' };
+export { ROLE_COLORS as ROLE_COLOR } from './roleColors';
 
 export const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const p = (html: string, css: string) => `<p style="margin:0;${css}">${html}</p>`;
