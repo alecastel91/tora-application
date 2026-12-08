@@ -2,8 +2,8 @@
 import React from "react";
 
 import { useCallback, useEffect, useState } from "react";
-import Link from "next/link";
 import { ModerationView, fetchReports, type Report } from "../admin/ModerationView";
+import { ArtistDraftsView, fetchDrafts, type ArtistDraft } from "../admin/ArtistDraftsView";
 import { ROLE_COLORS } from "@/lib/roleColors";
 import Image from "next/image";
 
@@ -56,13 +56,15 @@ const Label = ({ children }: { children: React.ReactNode }) => (
 );
 
 export default function AdminBetaPage() {
-  const [tab, setTab] = useState<"queue" | "testers" | "matrix" | "preview" | "feedback" | "moderation">("queue");
+  const [tab, setTab] = useState<"queue" | "testers" | "matrix" | "preview" | "feedback" | "moderation" | "drafts">("queue");
   const [queue, setQueue] = useState<QueueRow[] | null>(null);
   const [testers, setTesters] = useState<TesterRow[] | null>(null);
   const [matrix, setMatrix] = useState<{ tasks: MatrixTask[]; rows: MatrixRow[]; footers: Record<string, { done: number; total: number }> } | null>(null);
   const [feedback, setFeedback] = useState<FeedbackRow[] | null>(null);
   const [reports, setReports] = useState<Report[] | null>(null);
   const [reportsError, setReportsError] = useState<string | null>(null);
+  const [drafts, setDrafts] = useState<ArtistDraft[] | null>(null);
+  const [draftsError, setDraftsError] = useState<string | null>(null);
   const openReports = (reports || []).filter((r) => r.status === "OPEN").length;
   const [strays, setStrays] = useState<{ email: string; createdAt: string; lastLogin: string | null }[]>([]);
   const [fbStatus, setFbStatus] = useState("open");
@@ -158,6 +160,7 @@ export default function AdminBetaPage() {
   useEffect(() => {
     if (!authed) return;
     fetchReports("/api/admin/beta/moderation").then(setReports).catch((e) => setReportsError(String(e.message)));
+    fetchDrafts("/api/admin/beta/artist-drafts").then(setDrafts).catch((e) => setDraftsError(String(e.message)));
   }, [authed]);
 
   const loadPreview = useCallback(() => {
@@ -277,13 +280,13 @@ export default function AdminBetaPage() {
         </div>
 
         <div className="mb-6 flex flex-wrap gap-2">
-          {(["queue", "testers", "matrix", "preview", "feedback", "moderation"] as const).map((k) => (
+          {(["queue", "testers", "matrix", "preview", "feedback", "moderation", "drafts"] as const).map((k) => (
             <button key={k} onClick={() => setTab(k)}
               className="font-tech rounded-full border px-4 py-1.5 text-[13px] uppercase tracking-[0.08em] transition-colors"
               style={tab === k
                 ? { borderColor: INFRARED, background: "rgba(255,51,102,0.14)" }
                 : { borderColor: "rgba(255,255,255,0.14)", color: "rgba(255,255,255,0.55)" }}>
-              {k === "queue" ? `Action queue${queue ? ` (${queue.length})` : ""}` : k === "matrix" ? "Task matrix" : k === "preview" ? "Tester list preview" : k === "moderation" ? `Moderation${openReports ? ` (${openReports})` : ""}` : k}
+              {k === "queue" ? `Action queue${queue ? ` (${queue.length})` : ""}` : k === "matrix" ? "Task matrix" : k === "preview" ? "Tester list preview" : k === "moderation" ? `Moderation${openReports ? ` (${openReports})` : ""}` : k === "drafts" ? `Artist drafts${drafts?.length ? ` (${drafts.length})` : ""}` : k}
             </button>
           ))}
         </div>
@@ -617,6 +620,9 @@ export default function AdminBetaPage() {
 
         {tab === "moderation" && (
           <ModerationView endpoint="/api/admin/beta/moderation" reports={reports} onChange={setReports} loadError={reportsError} />
+        )}
+        {tab === "drafts" && (
+          <ArtistDraftsView endpoint="/api/admin/beta/artist-drafts" drafts={drafts} onChange={setDrafts} loadError={draftsError} />
         )}
       </div>
     </div>

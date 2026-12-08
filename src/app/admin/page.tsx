@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import { RecapView } from "./RecapView";
 import { ModerationView, fetchReports, type Report } from "./ModerationView";
 import { OrganisationsView } from "./OrganisationsView";
+import { ArtistDraftsView, fetchDrafts, type ArtistDraft } from "./ArtistDraftsView";
 import { roleColor } from "@/lib/roleColors";
 import {
     type RowAttribution, sourceKey, sourceLabel, campaignDetail, mediumLabel, referrerLabel,
@@ -126,11 +127,14 @@ export default function AdminDashboard() {
     // Pre-launch: invitations are PROFILE_ONLY unless ticked as a founder exception (friends).
     const [fullAccess, setFullAccess] = useState<Record<string, boolean>>({});
     const accessFor = (id: string) => (fullAccess[id] ? 'FULL' : 'PROFILE_ONLY');
-    const [view, setView] = useState<'applications' | 'recap' | 'moderation' | 'organisations'>('applications');
+    const [view, setView] = useState<'applications' | 'drafts' | 'recap' | 'moderation' | 'organisations'>('applications');
     const [verifyPendingCount, setVerifyPendingCount] = useState<number | null>(null);
     // One moderation queue (profiles, messages, posts) feeds the tab and its dot.
     const [reports, setReports] = useState<Report[] | null>(null);
     const [reportsError, setReportsError] = useState<string | null>(null);
+    // Artist profiles agents built before the artist joined, waiting for TORA's approval.
+    const [drafts, setDrafts] = useState<ArtistDraft[] | null>(null);
+    const [draftsError, setDraftsError] = useState<string | null>(null);
     const openReports = (reports || []).filter((r) => r.status === 'OPEN').length;
     // "Invite all approved" run: null when idle; results accumulate batch by batch.
     const [bulk, setBulk] = useState<{
@@ -154,6 +158,9 @@ export default function AdminDashboard() {
         fetchReports("/api/admin/moderation")
             .then((rows) => { if (!cancelled) setReports(rows); })
             .catch((e) => { if (!cancelled) setReportsError(e instanceof Error ? e.message : String(e)); });
+        fetchDrafts("/api/admin/artist-drafts")
+            .then((rows) => { if (!cancelled) setDrafts(rows); })
+            .catch((e) => { if (!cancelled) setDraftsError(e instanceof Error ? e.message : String(e)); });
         return () => { cancelled = true; };
     }, [isAuthenticated]);
 
@@ -755,14 +762,17 @@ export default function AdminDashboard() {
 
                 {/* View toggle + role filter */}
                 <div className="flex flex-wrap items-center gap-2 mb-6">
-                    {(['applications', 'recap', 'moderation', 'organisations'] as const).map((v) => (
+                    {(['applications', 'drafts', 'recap', 'moderation', 'organisations'] as const).map((v) => (
                         <button
                             key={v}
                             onClick={() => setView(v)}
                             className={`px-4 py-2 rounded text-xs uppercase tracking-wider transition-colors ${view === v ? 'bg-white/10 text-white border border-white/20' : 'text-white/50 hover:text-white border border-white/10'}`}
                             style={{ fontFamily: 'var(--font-rajdhani), sans-serif' }}
                         >
-                            {v === 'applications' ? 'Applications' : v === 'recap' ? 'Recap' : v === 'moderation' ? 'Moderation' : 'Agencies'}
+                            {v === 'applications' ? 'Applications' : v === 'drafts' ? 'Artist drafts' : v === 'recap' ? 'Recap' : v === 'moderation' ? 'Moderation' : 'Agencies'}
+                            {v === 'drafts' && !!drafts?.length && (
+                                <span className="ml-2 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-infrared px-1 align-middle text-[11px] font-bold text-white">{drafts.length}</span>
+                            )}
                             {v === 'moderation' && openReports > 0 && (
                                 <span className="ml-2 inline-block h-2 w-2 rounded-full bg-red-500 align-middle" aria-label={`${openReports} open reports`} />
                             )}
@@ -791,6 +801,7 @@ export default function AdminDashboard() {
 
                 {view === 'recap' && <RecapView applications={applications} />}
                 {view === 'organisations' && <OrganisationsView />}
+                {view === 'drafts' && <ArtistDraftsView endpoint="/api/admin/artist-drafts" drafts={drafts} onChange={setDrafts} loadError={draftsError} />}
                 {view === 'moderation' && <ModerationView endpoint="/api/admin/moderation" reports={reports} onChange={setReports} loadError={reportsError} />}
 
                 {view === 'applications' && (<>

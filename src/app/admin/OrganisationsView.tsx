@@ -59,6 +59,8 @@ export function OrganisationsView() {
     try { setOrgs((await getJson<{ organisations: OrgRow[] }>('/api/admin/organisations')).organisations); }
     catch (e) { setError(e instanceof Error ? e.message : 'Failed to load'); }
   };
+  // Once on mount: load only calls state setters, which never change.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { load(); }, []);
 
   const loadDetail = async (id: string) => {

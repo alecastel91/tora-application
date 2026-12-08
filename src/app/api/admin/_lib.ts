@@ -18,8 +18,15 @@ const targets: Record<AdminTarget, () => { backendUrl?: string; apiKey?: string;
   }),
 };
 
-export async function proxyAdmin(target: AdminTarget, path: string, init?: { method?: string; body?: unknown }) {
-  const { backendUrl, apiKey, base } = targets[target]();
+/**
+ * `core: true` reaches the routes every backend mounts under /admin rather
+ * than beta's own twin under /admin/beta — the beta server guards both with
+ * the same key, so a queue needs no second copy of its routes to be worked
+ * from the cockpit.
+ */
+export async function proxyAdmin(target: AdminTarget, path: string, init?: { method?: string; body?: unknown; core?: boolean }) {
+  const { backendUrl, apiKey, base: ownBase } = targets[target]();
+  const base = init?.core ? '/admin' : ownBase;
   if (!backendUrl || !apiKey) {
     return NextResponse.json({ error: `Server misconfigured: ${target} backend env missing` }, { status: 500 });
   }
@@ -54,4 +61,15 @@ export async function postReportAction(target: AdminTarget, req: NextRequest) {
   // The id joins the upstream URL, so it must be a plain uuid (no traversal).
   if (!isUuid(postId)) return NextResponse.json({ error: 'Invalid post id' }, { status: 400 });
   return proxyAdmin(target, `/reports/${postId}`, { method: 'POST', body: { action } });
+}
+
+/** Artist profiles agents built before the artist joined: TORA approves each before the agent can invite. */
+export const draftQueue = (target: AdminTarget) => proxyAdmin(target, '/artist-drafts?status=IN_REVIEW', { core: true });
+
+/** POST { profileId, action } → /artist-drafts/:profileId/(approve|reject) on the chosen backend. */
+export async function draftAction(target: AdminTarget, req: NextRequest) {
+  const { profileId, action } = await req.json().catch(() => ({}));
+  if (!isUuid(profileId)) return NextResponse.json({ error: 'Invalid profile id' }, { status: 400 });
+  if (action !== 'approve' && action !== 'reject') return NextResponse.json({ error: 'Unknown action' }, { status: 400 });
+  return proxyAdmin(target, `/artist-drafts/${profileId}/${action}`, { method: 'POST', core: true });
 }
