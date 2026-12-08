@@ -103,7 +103,7 @@ const L: Record<Lang, Labels> = {
     play_DJ_SET: "DJセット", play_VINYL: "レコードのみ", play_HYBRID: "ハイブリッド", play_LIVE: "ライブ",
   },
   CN: {
-    memberSignIn: "会员登录", applyToJoin: "申请加入", book: "预订",
+    memberSignIn: "会员登录", applyToJoin: "申请加入", book: "邀约",
     copyLink: "复制链接", copied: "已复制", copyPrompt: "复制此链接",
     share: "分享", shareTitle: "分享此页面", shareSub: (name) => `把${name}的页面分享给主办方、朋友或发到快拍`, shareText: (name) => `${name} · TORA`, igStory: "Instagram 快拍", igPost: "Instagram 帖子", imageSaved: "图片已保存，链接已复制。发布后添加链接贴纸并粘贴链接", linkReady: "链接已复制。在 Instagram 中添加链接贴纸并粘贴", imageFailed: "无法生成图片，请稍后重试", email: "邮件", more: "更多", format: "演出形式", labelName: "厂牌",
     artist: "艺人", verified: "已通过 TORA 认证", bio: "简介", fullBio: "完整简介", readFullBio: "阅读完整简介", close: "关闭", showMore: "显示更多", showLess: "收起", representedBy: "经纪方",
