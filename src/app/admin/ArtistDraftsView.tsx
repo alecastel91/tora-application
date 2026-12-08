@@ -8,8 +8,10 @@ import { ROLE_COLORS } from '@/lib/roleColors';
  * one before the agent can share the link or have it emailed; rejecting
  * deletes the draft. The backend tells the agent either way.
  *
- * An approved draft whose name, photo, bio or links change comes back here,
- * so the queue is always "what the artist would be invited to" right now.
+ * Any change to an approved draft except its calendar and documents brings it
+ * back here, so the queue is always "what the artist would be invited to"
+ * right now. Approving sends the invitation to the contact email below, so
+ * the private contact details are what the decision rests on.
  *
  * Like ModerationView, the page owns the list because it also feeds the tab's
  * count; after an action the list is refetched, not patched.
@@ -28,6 +30,8 @@ export type ArtistDraft = {
     updatedAt: string;
   };
   createdBy: Agent | null;
+  /** The artist's private details, as an application gives them; approval emails the invitation here. */
+  contact: { firstName: string | null; lastName: string | null; phone: string | null; email: string | null } | null;
 };
 
 /** Fetch the review queue through an admin proxy endpoint. */
@@ -51,6 +55,11 @@ const titleOf = (v: unknown) => {
 
 const agentColor = ROLE_COLORS.AGENT;
 
+// Contact details were typed by the agent too: only a plain address becomes a
+// mailto, only digits (and a leading +) go into a tel: link.
+const isEmail = (v: string) => /^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/.test(v.trim());
+const telOf = (v: string) => v.replace(/[^\d+]/g, '').replace(/(?!^)\+/g, '');
+
 const LINKS = [
   ['instagram', 'Instagram'], ['soundcloud', 'SoundCloud'], ['spotify', 'Spotify'], ['residentAdvisor', 'RA'],
   ['bandcamp', 'Bandcamp'], ['website', 'Website'], ['mixtape', 'Mix'],
@@ -72,6 +81,8 @@ export function ArtistDraftsView({ endpoint, drafts, onChange, loadError }: {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [open, setOpen] = useState<Record<string, boolean>>({});
+  // What an approval refused for: the draft stays in the queue, this says why.
+  const [missing, setMissing] = useState<Record<string, string[]>>({});
 
   const act = async (d: ArtistDraft, action: 'approve' | 'reject') => {
     const by = d.createdBy?.name || 'the agent';
@@ -86,9 +97,17 @@ export function ArtistDraftsView({ endpoint, drafts, onChange, loadError }: {
         body: JSON.stringify({ profileId: d.profile.id, action }),
       });
       const data = await res.json().catch(() => ({}));
+      // Edited back into review and lost something the application requires.
+      const lacking: string[] | null = data.code !== 'DRAFT_INCOMPLETE' ? null
+        : Array.isArray(data.missing) && data.missing.length ? data.missing.map(String) : ['(not named)'];
+      setMissing((m) => {
+        const next = { ...m };
+        if (lacking) next[d.profile.id] = lacking; else delete next[d.profile.id];
+        return next;
+      });
       // Someone else handled it, or the agent withdrew it: the refetch below shows what is left.
-      if (!res.ok && data.code !== 'DRAFT_NOT_IN_REVIEW') throw new Error(data.error || `HTTP ${res.status}`);
       if (data.code === 'DRAFT_NOT_IN_REVIEW') setError(`${d.profile.name} was no longer waiting for review — the list is refreshed.`);
+      else if (!res.ok && !lacking) throw new Error(data.error || `HTTP ${res.status}`);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Action failed');
     }
@@ -109,6 +128,8 @@ export function ArtistDraftsView({ endpoint, drafts, onChange, loadError }: {
       {drafts?.map((d) => {
         const p = d.profile;
         const a = d.createdBy;
+        const c = d.contact;
+        const fullName = [c?.firstName, c?.lastName].filter(Boolean).join(' ');
         const place = [p.city, p.zone, p.country].filter(Boolean).join(' · ');
         // Once each: the same picture is often both a photo and a press photo.
         const pictures = [...new Set([...list(p.photos), ...list(p.pressPhotos)].map(urlOf).filter(isWebUrl))];
@@ -127,6 +148,17 @@ export function ArtistDraftsView({ endpoint, drafts, onChange, loadError }: {
               {a?.agencyName && <span className="text-white/60">· {a.agencyName}</span>}
               {a?.verifyStatus === 'VERIFIED' && <span className="rounded-full px-1.5 text-[10px] font-bold uppercase text-black" style={{ background: agentColor }}>verified</span>}
               {a?.email && <span className="text-white/40">· {a.email}</span>}
+            </div>
+
+            <div className="mb-3 grid gap-x-6 gap-y-1 rounded-lg border border-white/15 bg-white/[0.04] p-3 text-[13px] sm:grid-cols-2">
+              <p><span className="text-white/45">Name </span><span className="text-white">{fullName || <em className="text-red-300">missing</em>}</span></p>
+              <p className="break-all"><span className="text-white/45">Email </span>{c?.email
+                ? (isEmail(c.email) ? <a href={`mailto:${c.email.trim()}`} className="text-white underline decoration-white/30">{c.email}</a> : <span className="text-white">{c.email}</span>)
+                : <em className="text-red-300">missing</em>}
+                <span className="text-white/35"> · the invitation goes here</span></p>
+              <p><span className="text-white/45">Phone </span>{c?.phone
+                ? (telOf(c.phone).replace('+', '').length >= 5 ? <a href={`tel:${telOf(c.phone)}`} className="text-white underline decoration-white/30">{c.phone}</a> : <span className="text-white">{c.phone}</span>)
+                : <em className="text-red-300">missing</em>}</p>
             </div>
 
             <div className="flex flex-wrap gap-4">
@@ -174,6 +206,10 @@ export function ArtistDraftsView({ endpoint, drafts, onChange, loadError }: {
                   <p key={label}><span className="text-white/40">{label} ({items.length}): </span>{items.slice(0, 4).map(titleOf).filter(Boolean).join(' · ')}</p>
                 ))}
               </div>
+            )}
+
+            {missing[p.id] && (
+              <p className="mt-3 text-[13px] text-red-300">Missing: {missing[p.id].join(', ')} — the agent has to add it before this can be approved.</p>
             )}
 
             <div className="mt-4 flex flex-wrap gap-3">
