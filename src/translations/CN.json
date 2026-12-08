@@ -170,7 +170,7 @@
   "privacy_sharing_tora": "TORA对信息的使用。",
   "privacy_sharing_tora_text": "我们可能会使用收集到的关于您的信息来：(i) 创建和管理您的账户，(ii) 提供和改进服务，包括开发新功能，(iii) 促进用户之间的发现和连接，(iv) 进行研究、分析和数据分析，(v) 管理我们的业务，(vi) 就您的账户、演出和服务与您沟通，(vii) 执行我们的服务条款。",
   "privacy_sharing_providers": "服务提供商。",
-  "privacy_sharing_providers_text": "我们会与代表我们提供服务的第三方共享信息：数据库和文件托管（Supabase）、电子邮件发送（Resend）、支付处理（网页购买为 Stripe，App Store 应用内购买为 Apple）、推送通知投递（Apple、Google和Web Push）、注重隐私的分析工具（Plausible，不使用Cookie，不收集个人数据）以及AI处理（Anthropic，接收您作为模板上传的发票和合同文件、用于填写这些文件的演出详情以及您发送给TORA助手的消息，且不会使用这些数据训练其模型）。这些服务商只能访问履行其职能所需的信息，不得出于任何其他目的共享或使用。",
+  "privacy_sharing_providers_text": "我们会与代表我们提供服务的第三方共享信息：数据库和文件托管（Supabase）；电子邮件发送（Resend）；支付处理（网页购买为 Stripe；App Store 应用内购买为 Apple，Apple 接收交易信息并处理付款）；推送通知投递（Expo，使用您设备的推送令牌将通知转发至 Apple、Google 和 Web Push）；错误与性能监测（Sentry，接收来自应用和我们服务器的崩溃报告及技术诊断信息）；注重隐私的分析工具（Plausible，不使用Cookie，不收集个人数据）；翻译（DeepL，接收您要求TORA翻译的个人简介或消息文本）；以及AI处理（Anthropic，其Claude模型接收：您发送给TORA助手的消息；您使用 Fill with Claude 时添加的链接、文字和文件；您作为模板上传的发票和合同文件，以及用于填写这些文件的演出详情；您导入的日历活动的标题、日期、时间和地点，连同您的姓名和您旗下艺人的名字，以便识别这些活动；以及您按描述搜索时输入的句子）。Anthropic 不会使用这些数据训练其模型。这些服务商只能访问履行其职能所需的信息，不得出于任何其他目的共享或使用。",
   "privacy_sharing_other": "其他情况。",
   "privacy_sharing_other_text": "我们可能在以下情况下披露您的信息：(i) 法律合规，包括传票、法院命令或执法机关的要求，(ii) 重大公司交易，如出售我们的业务，(iii) 您的同意或要求。",
   "privacy_sharing_legal": "处理的法律依据。",
