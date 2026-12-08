@@ -10,8 +10,10 @@ import { ROLE_COLORS } from '@/lib/roleColors';
  *
  * Any change to an approved draft except its calendar and documents brings it
  * back here, so the queue is always "what the artist would be invited to"
- * right now. Approving sends the invitation to the contact email below, so
- * the private contact details are what the decision rests on.
+ * right now. Approving sends the invitation to the contact email below (not
+ * when the agent is no longer verified or on the Agent plan: then the agent
+ * shares the link), and the artist can only sign up with that address, so the
+ * private contact details are what the decision rests on.
  *
  * Like ModerationView, the page owns the list because it also feeds the tab's
  * count; after an action the list is refetched, not patched.
@@ -71,6 +73,12 @@ function Link({ label, value }: { label: string; value: string }) {
     : <span className="text-white/60">{label}: {value}</span>;
 }
 
+/** Why an approval did not email the artist (200 { artistEmailSkipped }). */
+const SKIPPED_EMAIL: Record<string, string> = {
+  AGENT_NOT_VERIFIED: "the agent is no longer verified",
+  AGENT_PLAN_LAPSED: "the agent's Agent plan has lapsed",
+};
+
 export function ArtistDraftsView({ endpoint, drafts, onChange, loadError }: {
   endpoint: string;
   drafts: ArtistDraft[] | null;
@@ -79,6 +87,8 @@ export function ArtistDraftsView({ endpoint, drafts, onChange, loadError }: {
   loadError?: string | null;
 }) {
   const [error, setError] = useState<string | null>(null);
+  // Not a failure: an approval that went through without the invitation email.
+  const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [open, setOpen] = useState<Record<string, boolean>>({});
   // What an approval refused for: the draft stays in the queue, this says why.
@@ -89,6 +99,7 @@ export function ArtistDraftsView({ endpoint, drafts, onChange, loadError }: {
     if (action === 'reject' && !window.confirm(`Reject ${d.profile.name}? The profile is deleted for good and ${by} is told.`)) return;
     setBusy(d.profile.id);
     setError(null);
+    setNotice(null);
     try {
       const res = await fetch(endpoint, {
         method: 'POST',
@@ -109,6 +120,12 @@ export function ArtistDraftsView({ endpoint, drafts, onChange, loadError }: {
       // Someone else handled it, or the agent withdrew it: the refetch below shows what is left.
       if (data.code === 'DRAFT_NOT_IN_REVIEW') setError(`${d.profile.name} was no longer waiting for review — the list is refreshed.`);
       else if (data.code === 'DRAFT_CHANGED') setError(`${by} changed ${d.profile.name} after this list was loaded — it is refreshed, check it again before approving.`);
+      else if (data.code === 'AGENT_DEPARTING') setError(`${d.profile.name} was not approved: ${by}'s account is being deleted.`);
+      // Approved, but the invitation email was held back: the agent shares the link instead.
+      else if (res.ok && data.approved && data.artistEmailSkipped) {
+        const why = SKIPPED_EMAIL[data.artistEmailSkipped as string] ?? `(${String(data.artistEmailSkipped)})`;
+        setNotice(`${d.profile.name} is approved; TORA did not email the artist because ${why}. ${by} shares the invitation link.`);
+      }
       else if (!res.ok && !lacking) throw new Error(data.error || `HTTP ${res.status}`);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Action failed');
@@ -120,6 +137,7 @@ export function ArtistDraftsView({ endpoint, drafts, onChange, loadError }: {
   return (
     <div>
       {(error || loadError) && <p className="mb-3 text-sm text-red-400">{error || `Could not load the queue: ${loadError}`}</p>}
+      {notice && <p className="mb-3 text-sm text-amber-300">{notice}</p>}
       {!drafts && !loadError && <p className="text-white/40">Loading…</p>}
       {drafts && drafts.length === 0 && (
         <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-10 text-center text-white/40">
