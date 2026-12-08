@@ -66,10 +66,19 @@ export async function postReportAction(target: AdminTarget, req: NextRequest) {
 /** Artist profiles agents built before the artist joined: TORA approves each before the agent can invite. */
 export const draftQueue = (target: AdminTarget) => proxyAdmin(target, '/artist-drafts?status=IN_REVIEW', { core: true });
 
-/** POST { profileId, action } → /artist-drafts/:profileId/(approve|reject) on the chosen backend. */
+/**
+ * POST { profileId, action, profileUpdatedAt?, email? } → /artist-drafts/:profileId/(approve|reject)
+ * on the chosen backend. An approval carries the version the admin looked at,
+ * so the backend can refuse it (409 DRAFT_CHANGED) when the agent edited the
+ * draft, or its invitation address, after the queue was loaded.
+ */
 export async function draftAction(target: AdminTarget, req: NextRequest) {
-  const { profileId, action } = await req.json().catch(() => ({}));
+  const { profileId, action, profileUpdatedAt, email } = await req.json().catch(() => ({}));
   if (!isUuid(profileId)) return NextResponse.json({ error: 'Invalid profile id' }, { status: 400 });
   if (action !== 'approve' && action !== 'reject') return NextResponse.json({ error: 'Unknown action' }, { status: 400 });
-  return proxyAdmin(target, `/artist-drafts/${profileId}/${action}`, { method: 'POST', core: true });
+  const seen = action !== 'approve' ? undefined : {
+    ...(typeof profileUpdatedAt === 'string' && !Number.isNaN(Date.parse(profileUpdatedAt)) ? { profileUpdatedAt } : {}),
+    ...(typeof email === 'string' && email.length <= 320 ? { email } : {}),
+  };
+  return proxyAdmin(target, `/artist-drafts/${profileId}/${action}`, { method: 'POST', core: true, body: seen && Object.keys(seen).length ? seen : undefined });
 }

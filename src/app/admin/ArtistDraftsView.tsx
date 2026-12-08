@@ -94,7 +94,8 @@ export function ArtistDraftsView({ endpoint, drafts, onChange, loadError }: {
         method: 'POST',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ profileId: d.profile.id, action }),
+        // What the admin is approving: a draft edited since it was loaded is refused (DRAFT_CHANGED).
+        body: JSON.stringify({ profileId: d.profile.id, action, profileUpdatedAt: d.profile.updatedAt, email: d.contact?.email ?? undefined }),
       });
       const data = await res.json().catch(() => ({}));
       // Edited back into review and lost something the application requires.
@@ -107,6 +108,7 @@ export function ArtistDraftsView({ endpoint, drafts, onChange, loadError }: {
       });
       // Someone else handled it, or the agent withdrew it: the refetch below shows what is left.
       if (data.code === 'DRAFT_NOT_IN_REVIEW') setError(`${d.profile.name} was no longer waiting for review — the list is refreshed.`);
+      else if (data.code === 'DRAFT_CHANGED') setError(`${by} changed ${d.profile.name} after this list was loaded — it is refreshed, check it again before approving.`);
       else if (!res.ok && !lacking) throw new Error(data.error || `HTTP ${res.status}`);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Action failed');
