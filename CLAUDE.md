@@ -16,10 +16,11 @@ TORA Landing Page is a Next.js application for collecting pre-launch application
 - Submissions land in Project 1 `waitlist` table
 - Local admin dashboard manages Project 1 applications
 
-**Production** (`tora-application.vercel.app`) → Supabase **Project 2** (`jzhrtaivrfegxbvpkfjg`)
+**Production** (`tora-application.vercel.app`) → Supabase **prod, Singapore** (`zxalygiumroevtuajrqo`) since 2026-12-04.
+The old Mumbai project (`jzhrtaivrfegxbvpkfjg`) is frozen, read-only, and deleted ~18 Dec 2026; never point anything at it.
 - Vercel env vars (Production scope):
-  - `NEXT_PUBLIC_SUPABASE_URL` = `https://jzhrtaivrfegxbvpkfjg.supabase.co`
-  - `NEXT_PUBLIC_SUPABASE_ANON_KEY` = Project 2 anon key
+  - `NEXT_PUBLIC_SUPABASE_URL` = `https://zxalygiumroevtuajrqo.supabase.co`
+  - `NEXT_PUBLIC_SUPABASE_ANON_KEY` = Singapore publishable/anon key
   - `NEXT_PUBLIC_BACKEND_API_URL` = Railway URL (legacy, kept for any client-side reads)
   - `BACKEND_API_URL` = Railway URL (server-side only, used by `/api/admin/send-invitation`)
   - `INVITATION_API_KEY` = Railway's value (server-side only — never `NEXT_PUBLIC_`)
