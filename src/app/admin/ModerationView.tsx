@@ -14,6 +14,19 @@ import { ROLE_COLORS } from '@/lib/roleColors';
  */
 type Brief = { id: string; name: string; role: string } | null;
 type Target = (NonNullable<Brief> & { text?: string | null; status?: string; from?: Brief; author?: Brief }) | null;
+/**
+ * The last messages between the reporter (any of their profiles) and the
+ * reported profile up to the filing, frozen with the report so they survive
+ * either account's deletion; older reports have it rebuilt by the server.
+ */
+type Evidence = {
+  counterpartProfileId: string;
+  asOf: string;
+  messages: {
+    id: string; fromProfileId: string; toProfileId: string; text: string | null; createdAt: string;
+    fromReporter?: boolean; isSystemMessage?: boolean;
+  }[];
+} | null;
 
 export type Report = {
   id: string;
@@ -27,6 +40,7 @@ export type Report = {
   reviewedAt: string | null;
   reporter: Brief;
   target: Target;
+  evidence?: Evidence;
 };
 
 type Action = 'dismiss' | 'review' | 'action';
@@ -136,6 +150,33 @@ export function ModerationView({ endpoint, reports, onChange, loadError }: {
             </p>
 
             {r.target?.text && <p className="my-2 whitespace-pre-wrap italic text-white/80">“{r.target.text.slice(0, 280)}”</p>}
+            {r.evidence?.messages.length === 0 && (
+              <p className="my-2 text-[12px] text-white/40">No messages between them when this was reported.</p>
+            )}
+            {r.evidence && r.evidence.messages.length > 0 && (
+              <details className="my-2 rounded-lg border border-white/10 bg-white/[0.02] px-3 py-2">
+                <summary className="cursor-pointer text-[12px] text-white/55">
+                  Conversation ({r.evidence.messages.length} message{r.evidence.messages.length === 1 ? '' : 's'}, as of {new Date(r.evidence.asOf).toLocaleString()})
+                </summary>
+                <div className="mt-2 space-y-1.5">
+                  {r.evidence.messages.map((m) => {
+                    const fromReported = m.fromProfileId === r.evidence!.counterpartProfileId;
+                    // Names only when the id matches: the reporter may have written from another of their profiles.
+                    const sender = m.isSystemMessage ? 'System'
+                      : fromReported ? (subject?.id === m.fromProfileId ? subject.name : 'Reported member')
+                        : r.reporter?.id === m.fromProfileId ? `${r.reporter.name} (reporter)` : 'Reporter';
+                    return (
+                      <div key={m.id} className={`rounded-md px-2.5 py-1.5 text-[13px] ${fromReported ? 'bg-infrared/[0.08]' : 'bg-white/[0.04]'}`}>
+                        <div className="text-[11px] text-white/40">
+                          {sender} · {new Date(m.createdAt).toLocaleString()}
+                        </div>
+                        <p className="whitespace-pre-wrap text-white/80">{m.text || <span className="italic text-white/40">no text</span>}</p>
+                      </div>
+                    );
+                  })}
+                </div>
+              </details>
+            )}
             {r.note && <p className="my-2 text-[13px] text-white/75"><span className="text-white/45">Reporter&apos;s note: </span>{r.note}</p>}
             {r.resolution && <p className="my-2 text-[13px] text-white/75"><span className="text-white/45">Outcome: </span>{r.resolution}</p>}
             {r.status !== 'OPEN' && r.reviewedAt && (
