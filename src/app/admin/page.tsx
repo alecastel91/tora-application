@@ -127,7 +127,7 @@ export default function AdminDashboard() {
     // Pre-launch: invitations are PROFILE_ONLY unless ticked as a founder exception (friends).
     const [fullAccess, setFullAccess] = useState<Record<string, boolean>>({});
     const accessFor = (id: string) => (fullAccess[id] ? 'FULL' : 'PROFILE_ONLY');
-    const [view, setView] = useState<'applications' | 'drafts' | 'recap' | 'moderation' | 'organisations'>('applications');
+    const [view, setView] = useState<'applications' | 'recap' | 'moderation' | 'organisations'>('applications');
     const [verifyPendingCount, setVerifyPendingCount] = useState<number | null>(null);
     // One moderation queue (profiles, messages, posts) feeds the tab and its dot.
     const [reports, setReports] = useState<Report[] | null>(null);
@@ -660,6 +660,19 @@ export default function AdminDashboard() {
         return true;
     });
 
+    // Artists an agent added wait for review like a pending application, so
+    // they sit in the same list under the same filters. They carry no campaign,
+    // so a source or campaign filter hides them.
+    const filteredDrafts = (drafts || []).filter((d) => {
+        if (filter !== 'all' && filter !== 'pending') return false;
+        if (roleFilter !== 'all' && roleFilter !== 'artist') return false;
+        if (sourceFilter !== 'all' || campaignFilter !== 'all') return false;
+        if (!searchQuery) return true;
+        const query = searchQuery.toLowerCase();
+        return [d.profile.name, d.contact?.firstName, d.contact?.lastName, d.contact?.email, d.profile.city, d.createdBy?.name, d.createdBy?.agencyName, 'artist']
+            .some((v) => v?.toLowerCase().includes(query));
+    });
+
     // I1: derived from the loaded rows, so new campaigns appear on their own.
     const sourceOptions = distinctSources(applications);
     const campaignOptions = distinctCampaigns(applications);
@@ -762,16 +775,16 @@ export default function AdminDashboard() {
 
                 {/* View toggle + role filter */}
                 <div className="flex flex-wrap items-center gap-2 mb-6">
-                    {(['applications', 'drafts', 'recap', 'moderation', 'organisations'] as const).map((v) => (
+                    {(['applications', 'recap', 'moderation', 'organisations'] as const).map((v) => (
                         <button
                             key={v}
                             onClick={() => setView(v)}
                             className={`px-4 py-2 rounded text-xs uppercase tracking-wider transition-colors ${view === v ? 'bg-white/10 text-white border border-white/20' : 'text-white/50 hover:text-white border border-white/10'}`}
                             style={{ fontFamily: 'var(--font-rajdhani), sans-serif' }}
                         >
-                            {v === 'applications' ? 'Applications' : v === 'drafts' ? 'Artist drafts' : v === 'recap' ? 'Recap' : v === 'moderation' ? 'Moderation' : 'Agencies'}
-                            {v === 'drafts' && !!drafts?.length && (
-                                <span className="ml-2 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-infrared px-1 align-middle text-[11px] font-bold text-white">{drafts.length}</span>
+                            {v === 'applications' ? 'Applications' : v === 'recap' ? 'Recap' : v === 'moderation' ? 'Moderation' : 'Agencies'}
+                            {v === 'applications' && !!drafts?.length && (
+                                <span className="ml-2 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-infrared px-1 align-middle text-[11px] font-bold text-white" title="Artists added by agents, waiting for review">{drafts.length}</span>
                             )}
                             {v === 'moderation' && openReports > 0 && (
                                 <span className="ml-2 inline-block h-2 w-2 rounded-full bg-red-500 align-middle" aria-label={`${openReports} open reports`} />
@@ -801,7 +814,6 @@ export default function AdminDashboard() {
 
                 {view === 'recap' && <RecapView applications={applications} />}
                 {view === 'organisations' && <OrganisationsView />}
-                {view === 'drafts' && <ArtistDraftsView endpoint="/api/admin/artist-drafts" drafts={drafts} onChange={setDrafts} loadError={draftsError} />}
                 {view === 'moderation' && <ModerationView endpoint="/api/admin/moderation" reports={reports} onChange={setReports} loadError={reportsError} />}
 
                 {view === 'applications' && (<>
@@ -813,7 +825,8 @@ export default function AdminDashboard() {
                     </div>
                     <div className="bg-yellow-500/10 border border-yellow-500/20 rounded-xl p-4">
                         <div className="text-yellow-300/60 text-xs uppercase mb-1">Pending</div>
-                        <div className="text-yellow-300 text-2xl font-bold">{stats.pending}</div>
+                        <div className="text-yellow-300 text-2xl font-bold">{stats.pending + (drafts?.length ?? 0)}</div>
+                        {!!drafts?.length && <div className="text-yellow-300/50 text-[11px] mt-0.5">incl. {drafts.length} added by agents</div>}
                     </div>
                     <div className="bg-green-500/10 border border-green-500/20 rounded-xl p-4">
                         <div className="text-green-300/60 text-xs uppercase mb-1">Approved</div>
@@ -949,13 +962,26 @@ export default function AdminDashboard() {
                     />
                 </div>
 
+                {/* Artists added by agents: reviewed here, approve/reject has its own rules */}
+                {/* Stays mounted when the last one is handled, so its notice is still read. */}
+                {(drafts || draftsError) && (
+                    <div className={filteredDrafts.length > 0 ? 'mb-6' : undefined}>
+                        {filteredDrafts.length > 0 && (
+                            <div className="text-white/50 text-xs uppercase tracking-wider mb-3" style={{ fontFamily: 'var(--font-rajdhani), sans-serif' }}>
+                                Added by agents · waiting for review ({filteredDrafts.length})
+                            </div>
+                        )}
+                        <ArtistDraftsView endpoint="/api/admin/artist-drafts" drafts={drafts ? filteredDrafts : null} onChange={setDrafts} loadError={draftsError} hideEmpty />
+                    </div>
+                )}
+
                 {/* Applications List */}
                 {loading ? (
                     <div className="py-12">
                         <TORALoader size={48} label="Loading applications..." />
                     </div>
                 ) : filteredApplications.length === 0 ? (
-                    <div className="text-center text-white/60 py-12">No applications found</div>
+                    filteredDrafts.length === 0 && <div className="text-center text-white/60 py-12">No applications found</div>
                 ) : (
                     <div className="space-y-4">
                         {filteredApplications.map((app) => (

@@ -79,12 +79,14 @@ const SKIPPED_EMAIL: Record<string, string> = {
   AGENT_PLAN_LAPSED: "the agent's Agent plan has lapsed",
 };
 
-export function ArtistDraftsView({ endpoint, drafts, onChange, loadError }: {
+export function ArtistDraftsView({ endpoint, drafts, onChange, loadError, hideEmpty }: {
   endpoint: string;
   drafts: ArtistDraft[] | null;
   onChange: (next: ArtistDraft[]) => void;
   /** Set when the queue itself failed to load, so the view does not sit on "Loading…". */
   loadError?: string | null;
+  /** Inside a larger list: an empty queue shows nothing, while a notice or error still does. */
+  hideEmpty?: boolean;
 }) {
   const [error, setError] = useState<string | null>(null);
   // Not a failure: an approval that went through without the invitation email.
@@ -139,7 +141,7 @@ export function ArtistDraftsView({ endpoint, drafts, onChange, loadError }: {
       {(error || loadError) && <p className="mb-3 text-sm text-red-400">{error || `Could not load the queue: ${loadError}`}</p>}
       {notice && <p className="mb-3 text-sm text-amber-300">{notice}</p>}
       {!drafts && !loadError && <p className="text-white/40">Loading…</p>}
-      {drafts && drafts.length === 0 && (
+      {drafts && drafts.length === 0 && !hideEmpty && (
         <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-10 text-center text-white/40">
           No artist profiles waiting for review.
         </div>
@@ -163,7 +165,7 @@ export function ArtistDraftsView({ endpoint, drafts, onChange, loadError }: {
                 // eslint-disable-next-line @next/next/no-img-element -- any host a profile points at; next/image needs each one listed
                 <img src={a.avatar} alt="" referrerPolicy="no-referrer" className="h-5 w-5 rounded-full object-cover" />
               )}
-              <span className="text-white/60">Created by</span>
+              <span className="text-white/60">Added by</span>
               <span className="font-semibold text-white">{a?.name || 'an agent who no longer exists'}</span>
               {a?.agencyName && <span className="text-white/60">· {a.agencyName}</span>}
               {a?.verifyStatus === 'VERIFIED' && <span className="rounded-full px-1.5 text-[10px] font-bold uppercase text-black" style={{ background: agentColor }}>verified</span>}
