@@ -1,8 +1,8 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { ROLE_COLORS } from '@/lib/roleColors';
-import { Ranking } from './RecapView';
+import { Ranking, ROLES } from './RecapView';
 
 /**
  * Strategic overview of the member app (prod), for decisions rather than
@@ -16,7 +16,6 @@ import { Ranking } from './RecapView';
  * plan prices here: those live in tora-backend pricing.js, tora-app money.js
  * and the tokushoho page only.
  */
-const ROLES = ['ARTIST', 'AGENT', 'PROMOTER', 'VENUE'] as const;
 type Role = (typeof ROLES)[number];
 type ByRole = Record<Role, number>;
 
@@ -189,7 +188,7 @@ function Cities({ rows, days }: { rows: Insights['cities']; days: number }) {
   }, [rows, sort]);
   return (
     <div className={card}>
-      <div className={heading}>Cities · profiles based there (supply = artists + agents, demand = promoters + venues) and shows played there</div>
+      <div className={heading}>Cities · top 40 by profiles + shows (supply = artists + agents, demand = promoters + venues); smaller cities are not listed</div>
       {rows.length === 0 ? <div className="text-white/30 text-sm">No data</div> : (
         <div className="overflow-x-auto max-h-[28rem] overflow-y-auto">
           <table className="w-full text-sm">
@@ -221,16 +220,14 @@ function Cities({ rows, days }: { rows: Insights['cities']; days: number }) {
   );
 }
 
-function Members() {
+function Members({ steps }: { steps: string[] }) {
   const [stage, setStage] = useState('');
   const [role, setRole] = useState('');
   const [plan, setPlan] = useState('');
   const [sort, setSort] = useState<'lastLogin' | 'createdAt'>('lastLogin');
   const [q, setQ] = useState('');
   const [query, setQuery] = useState('');
-  const [rows, setRows] = useState<MemberRow[]>([]);
-  const [cursor, setCursor] = useState<string | null>(null);
-  const [total, setTotal] = useState<number | null>(null);
+  const [page, setPage] = useState<MemberPage | null>(null);
   const [doneKey, setDoneKey] = useState<string | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -250,13 +247,15 @@ function Members() {
   const currentKey = useRef(key);
   useEffect(() => {
     currentKey.current = key;
-    let stale = false;
+    const live = () => currentKey.current === key;
     getJson<MemberPage>(`/api/admin/insights/members?${key}`)
-      .then((d) => { if (!stale) { setRows(d.rows); setCursor(d.nextCursor); setTotal(d.total); setError(null); } })
-      .catch((e) => { if (!stale) { setRows([]); setCursor(null); setTotal(null); setError(e.message); } })
-      .finally(() => { if (!stale) setDoneKey(key); });
-    return () => { stale = true; };
+      .then((d) => { if (live()) { setPage(d); setError(null); } })
+      .catch((e) => { if (live()) { setPage(null); setError(e.message); } })
+      .finally(() => { if (live()) setDoneKey(key); });
   }, [key]);
+
+  const rows = page?.rows ?? [];
+  const cursor = page?.nextCursor ?? null;
 
   const more = async () => {
     if (!cursor || busy) return;
@@ -267,8 +266,7 @@ function Members() {
       const d = await getJson<MemberPage>(`/api/admin/insights/members?${p}`);
       // The filters changed while this page loaded: it belongs to the old list.
       if (currentKey.current !== key) return;
-      setRows((r) => [...r, ...d.rows]);
-      setCursor(d.nextCursor);
+      setPage((prev) => ({ ...d, rows: [...(prev?.rows ?? []), ...d.rows] }));
     } catch (e) {
       if (currentKey.current === key) setError(e instanceof Error ? e.message : 'Failed to load');
     } finally {
@@ -284,7 +282,7 @@ function Members() {
       <div className="flex flex-wrap gap-3 mb-4">
         <input value={q} onChange={(e) => setQ(e.target.value)} maxLength={100} placeholder="Search name or email" className={`${selectCls} flex-1 min-w-48`} />
         <select value={stage} onChange={(e) => setStage(e.target.value)} className={selectCls}>
-          {opt('', 'Any stage')}{Object.entries(STEP_LABEL).map(([k, l]) => opt(k, l))}
+          {opt('', 'Any stage')}{steps.map((k) => opt(k, STEP_LABEL[k] ?? k))}
         </select>
         <select value={role} onChange={(e) => setRole(e.target.value)} className={selectCls}>
           {opt('', 'All roles')}{ROLES.map((r) => opt(r))}
@@ -313,7 +311,7 @@ function Members() {
       <div className="mt-3 flex items-center gap-3">
         {cursor && <button onClick={more} disabled={busy} className="text-infrared text-xs hover:underline disabled:opacity-50">Load more</button>}
         {busy && <span className="text-white/40 text-xs">Loading…</span>}
-        {rows.length > 0 && <span className="text-white/30 text-xs ml-auto">{rows.length} of {n(total)}</span>}
+        {rows.length > 0 && <span className="text-white/30 text-xs ml-auto">{rows.length} of {n(page?.total)}</span>}
       </div>
     </div>
   );
@@ -353,7 +351,7 @@ function MemberLine({ m, open, onToggle }: { m: MemberRow; open: boolean; onTogg
   );
 }
 
-export function InsightsView() {
+export const InsightsView = memo(function InsightsView() {
   const [days, setDays] = useState<(typeof RANGES)[number]>(30);
   const [data, setData] = useState<Insights | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -367,12 +365,12 @@ export function InsightsView() {
   const loading = doneKey !== reqKey;
   useEffect(() => {
     let stale = false;
-    getJson<Insights>(`/api/admin/insights?days=${reqKey.split(':')[0]}`)
+    getJson<Insights>(`/api/admin/insights?days=${days}`)
       .then((r) => { if (!stale) { setData(r); setError(null); } })
       .catch((e) => { if (!stale) setError(e.message); })
       .finally(() => { if (!stale) setDoneKey(reqKey); });
     return () => { stale = true; };
-  }, [reqKey]);
+  }, [reqKey, days]);
 
   const header = (
     <div className="flex flex-wrap items-center gap-2">
@@ -429,8 +427,8 @@ export function InsightsView() {
                   <td className={tdR}>{n(members.byRole[r])}</td>
                   <td className={tdR}>{n(activity.byRole30[r])}</td>
                   <td className={tdR}>{n(money.payingByRole[r])}</td>
-                  <td className={tdR}>{n(mk.byRole[r]?.offers)}</td>
-                  <td className={tdR}>{n(mk.byRole[r]?.bookings)}</td>
+                  <td className={tdR}>{n(mk.byRole[r].offers)}</td>
+                  <td className={tdR}>{n(mk.byRole[r].bookings)}</td>
                 </tr>
               ))}
             </tbody>
@@ -451,7 +449,7 @@ export function InsightsView() {
             <span className="text-infrared">{n(money.paying)} pay</span> · {n(money.gifted)} gifted · {pct(money.paying, money.premium)} of Premium pays
           </div>
           <div className="grid grid-cols-2 gap-x-6 gap-y-2 text-sm">
-            {PLANS.map((p) => <div key={p} className="flex justify-between"><span className="text-white/60">{p}</span><span className="text-white tabular-nums">{n(members.byPlan[p])}</span></div>)}
+            {PLANS.map((p) => <Row key={p} label={p} value={n(members.byPlan[p])} />)}
             <Row label="Premium now" value={n(money.premium)} />
             <Row label="Paying" value={n(money.paying)} accent />
             <Row label="Gifted (no payment)" value={n(money.gifted)} />
@@ -466,7 +464,7 @@ export function InsightsView() {
               {weeks.map((w) => (
                 <div key={w.week} className="flex-1 flex flex-col items-center justify-end gap-1 min-w-0" title={`Week of ${w.week}: ${w.accounts}`}>
                   <div className="text-white/50 text-[10px] tabular-nums">{w.accounts || ''}</div>
-                  <div className="w-full bg-infrared/60 rounded-t" style={{ height: `${weekMax > 0 ? Math.max(2, (w.accounts / weekMax) * 75) : 0}%` }} />
+                  <div className="w-full bg-infrared/60 rounded-t" style={{ height: `${w.accounts > 0 ? Math.max(2, (w.accounts / weekMax) * 75) : 0}%` }} />
                   <div className="text-white/30 text-[10px] truncate w-full text-center">{w.week.slice(5)}</div>
                 </div>
               ))}
@@ -528,11 +526,11 @@ export function InsightsView() {
         )}
       </div>
 
-      {showMembers ? <Members /> : (
+      {showMembers ? <Members steps={data.funnel.map((f) => f.step)} /> : (
         <button onClick={() => setShowMembers(true)} className={`${card} w-full text-left text-white/60 text-xs uppercase tracking-wider hover:text-white`}>
           Members · open the list →
         </button>
       )}
     </div>
   );
-}
+});

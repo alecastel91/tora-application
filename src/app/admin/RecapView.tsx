@@ -5,7 +5,7 @@ import type { Application } from './page';
 import { ZONES } from '@/lib/geo';
 import { sourceKey, campaignKey, attributionCsv, DIRECT } from './attribution';
 
-const ROLES = ['ARTIST', 'AGENT', 'PROMOTER', 'VENUE'] as const;
+export const ROLES = ['ARTIST', 'AGENT', 'PROMOTER', 'VENUE'] as const;
 
 const selectCls =
   'bg-white/5 border border-white/10 text-white text-sm rounded px-3 py-2 focus:outline-none focus:border-infrared/50';
