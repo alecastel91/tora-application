@@ -1,8 +1,8 @@
 "use client";
 
 import { createContext, useContext, useSyncExternalStore, type ReactNode } from "react";
-import { isTraditionalTag } from "@/lib/langCode";
-import { usePageLang } from "@/contexts/LanguageContext";
+import { htmlLang, siteCodeFromTag } from "@/lib/langCode";
+import { isLanguageCode, type LanguageCode } from "@/contexts/LanguageContext";
 
 /* Labels of the public artist page in the site's 9 languages. Typed like the
    /founding content: a missing label in any language fails the build. Section
@@ -15,7 +15,7 @@ import { usePageLang } from "@/contexts/LanguageContext";
    visitor's browser it switches to their saved site language, else their
    browser's language. */
 
-export type Lang = "EN" | "JP" | "CN" | "TW" | "KR" | "ES" | "FR" | "IT" | "PT";
+export type Lang = LanguageCode;
 
 type Labels = {
   memberSignIn: string;
@@ -196,24 +196,21 @@ const L: Record<Lang, Labels> = {
   },
 };
 
-const LANGS = Object.keys(L) as Lang[];
-// Browser language → site code (the site's codes, not ISO: JP/CN/TW/KR).
-const FROM_BROWSER: Record<string, Lang> = { en: "EN", ja: "JP", zh: "CN", ko: "KR", es: "ES", fr: "FR", it: "IT", pt: "PT" };
 // The apply form's ?lang= takes lower-case site codes (see /founding CTAs).
 export const applyLang = (lang: Lang) => lang.toLowerCase();
 
 function detect(): Lang {
   try {
     const q = new URLSearchParams(window.location.search).get("lang")?.toUpperCase();
-    if (q && LANGS.includes(q as Lang)) return q as Lang;
+    if (isLanguageCode(q)) return q;
     const saved = localStorage.getItem("tora-language");
-    if (saved && LANGS.includes(saved as Lang)) return saved as Lang;
+    if (isLanguageCode(saved)) return saved;
   } catch {
     /* storage blocked: fall through to the browser language */
   }
   for (const l of navigator.languages || [navigator.language]) {
     // zh-TW / zh-HK / zh-Hant read Traditional; any other zh is Simplified.
-    const code = isTraditionalTag(l) ? "TW" : FROM_BROWSER[String(l).slice(0, 2).toLowerCase()];
+    const code = siteCodeFromTag(String(l));
     if (code) return code;
   }
   return "EN";
@@ -226,8 +223,12 @@ const noSubscribe = () => () => {};
 export function PageLang({ children }: { children: ReactNode }) {
   // English on the server and during hydration, the visitor's language right after.
   const lang = useSyncExternalStore(noSubscribe, detect, () => "EN" as Lang);
-  usePageLang(lang);
-  return <Cx.Provider value={lang}>{children}</Cx.Provider>;
+  // The content's language, whatever the site picker says (that one sets <html lang>).
+  return (
+    <Cx.Provider value={lang}>
+      <div lang={htmlLang(lang)} style={{ display: "contents" }}>{children}</div>
+    </Cx.Provider>
+  );
 }
 
 export const useLabels = () => {

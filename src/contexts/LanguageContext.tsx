@@ -1,13 +1,13 @@
 'use client';
 
 import React, { createContext, useContext, useState, useEffect } from 'react';
-import { usePathname } from 'next/navigation';
 import EN_TRANSLATIONS from '@/translations/EN.json';
 import { htmlLang } from '@/lib/langCode';
 
 /** The site's languages, by picker code. CN is Simplified Chinese, TW Traditional. */
 export const LANGUAGE_CODES = ['EN', 'ES', 'FR', 'IT', 'PT', 'JP', 'CN', 'TW', 'KR'] as const;
 export type LanguageCode = (typeof LANGUAGE_CODES)[number];
+export const isLanguageCode = (s: unknown): s is LanguageCode => (LANGUAGE_CODES as readonly unknown[]).includes(s);
 
 interface LanguageContextType {
   language: LanguageCode;
@@ -24,7 +24,7 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
   // returned the key itself, so every page was prerendered as a wall of
   // `home_why_lead`-style identifiers: that is what crawlers and link previews
   // read, and what a visitor saw for a frame before the catalog arrived.
-  // The other seven are still loaded on demand by the effect below.
+  // The other eight are still loaded on demand by the effect below.
   const [translations, setTranslations] = useState<Record<string, string>>(EN_TRANSLATIONS);
 
   // Load translations when language changes
@@ -45,7 +45,7 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
       } catch (error) {
         console.error(`Failed to load translations for ${language}:`, error);
         // Fall back to English, which is already in memory. Only the other
-        // seven reach this branch: EN returned above.
+        // eight reach this branch: EN returned above.
         if (!cancelled) setTranslations(EN_TRANSLATIONS);
       }
     }
@@ -71,8 +71,8 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
   const [hydrated, setHydrated] = useState(false);
   useEffect(() => {
     try {
-      const saved = localStorage.getItem('tora-language') as LanguageCode;
-      if (saved && LANGUAGE_CODES.includes(saved)) {
+      const saved = localStorage.getItem('tora-language');
+      if (isLanguageCode(saved)) {
         setLanguageState(saved);
       }
     } catch {
@@ -92,14 +92,11 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
     }
   }, [language, hydrated]);
 
-  // <html lang> follows the site language, except on a page that sets its own
-  // (usePageLang: /founding/<lang>, public profiles). Re-checked on every
-  // navigation, so leaving such a page hands the attribute back.
-  const pathname = usePathname();
+  // <html lang> follows the site language. Pages in a language of their own
+  // (/founding/<lang>, public profiles) mark their content with a lang attribute.
   useEffect(() => {
-    const el = document.documentElement;
-    if (!el.dataset.pageLang) el.lang = htmlLang(language);
-  }, [language, pathname]);
+    document.documentElement.lang = htmlLang(language);
+  }, [language]);
 
   const setLanguage = (lang: LanguageCode) => {
     setLanguageState(lang);
@@ -123,14 +120,4 @@ export function useLanguage() {
     throw new Error('useLanguage must be used within a LanguageProvider');
   }
   return context;
-}
-
-/** For a page whose language is its own, not the site picker's: sets <html lang> while mounted. */
-export function usePageLang(code: string) {
-  useEffect(() => {
-    const el = document.documentElement;
-    el.lang = htmlLang(code);
-    el.dataset.pageLang = code;
-    return () => { delete el.dataset.pageLang; };
-  }, [code]);
 }
