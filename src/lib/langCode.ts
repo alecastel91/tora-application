@@ -18,14 +18,3 @@ export function normLang(lang?: string | null): EmailLang {
   const code = ALIAS[l] || l;
   return (LANGS as string[]).includes(code) ? (code as EmailLang) : 'en';
 }
-
-/**
- * The language to store on an application. The waitlist, invitation and
- * user language columns hold five characters until the backend widens them,
- * so Traditional Chinese is stored as 'zh' meanwhile; emails built on the
- * site still use normLang and go out in Traditional.
- */
-export function storableLang(lang?: string | null): Exclude<EmailLang, 'zh-Hant'> {
-  const l = normLang(lang);
-  return l === 'zh-Hant' ? 'zh' : l;
-}
