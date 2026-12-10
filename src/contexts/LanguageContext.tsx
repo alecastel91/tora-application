@@ -3,7 +3,9 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import EN_TRANSLATIONS from '@/translations/EN.json';
 
-export type LanguageCode = 'CN' | 'TW' | 'EN' | 'ES' | 'FR' | 'IT' | 'JP' | 'KR' | 'PT';
+/** The site's languages, by picker code. CN is Simplified Chinese, TW Traditional. */
+export const LANGUAGE_CODES = ['CN', 'TW', 'EN', 'ES', 'FR', 'IT', 'JP', 'KR', 'PT'] as const;
+export type LanguageCode = (typeof LANGUAGE_CODES)[number];
 
 interface LanguageContextType {
   language: LanguageCode;
@@ -68,7 +70,7 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     try {
       const saved = localStorage.getItem('tora-language') as LanguageCode;
-      if (saved && ['CN', 'TW', 'EN', 'ES', 'FR', 'IT', 'JP', 'KR', 'PT'].includes(saved)) {
+      if (saved && LANGUAGE_CODES.includes(saved)) {
         setLanguageState(saved);
       }
     } catch {

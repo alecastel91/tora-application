@@ -30,7 +30,7 @@ const ROLES = [
 /** Five screens, in the order you would actually use them: find the people,
  *  see when they are near, build the tour, agree the deal, keep the record.
  *  Every title and line here is an existing translated string — nothing on
- *  this page says anything the eight catalogues cannot say too. */
+ *  this page says anything the nine catalogues cannot say too. */
 const SHOTS = [
   { shot: "/home/discover.png", titleKey: "home_journey_discover_title", descKey: "home_journey_discover_desc" },
   { shot: "/home/calendar.png", titleKey: "feature_calendar_title", descKey: "feature_calendar_desc" },
@@ -199,7 +199,7 @@ export function HomeV2() {
       {/* ─────────────── why ───────────────
           The founding deck's closing argument, which the homepage never made:
           the network is not only a way out of a local scene, it is a way into
-          one. Same strings, so the eight catalogues already carry it. */}
+          one. Same strings, so the nine catalogues already carry it. */}
       <section id="why" className="scroll-mt-20 px-6 pb-16 pt-12 text-center md:pb-20 md:pt-16">
         <Reveal>
           <span className="flex items-center justify-center gap-3 text-[11px] uppercase tracking-[0.3em] text-infrared" style={supreme}>

@@ -2,9 +2,7 @@
 
 import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { useLanguage, type LanguageCode } from "@/contexts/LanguageContext";
-
-const LANG_CODES = ["EN", "ES", "FR", "IT", "PT", "JP", "CN", "TW", "KR"] as const;
+import { useLanguage, LANGUAGE_CODES, type LanguageCode } from "@/contexts/LanguageContext";
 import { AnimatePresence, motion } from "framer-motion";
 import { IntroSplash } from "@/components/sections/infrared/IntroSplash";
 import { ApplicationForm } from "@/components/sections/infrared/ApplicationForm";
@@ -29,7 +27,7 @@ function ApplyFlow() {
   // language. Write localStorage first: the provider's own restore effect runs
   // AFTER this child effect and re-reads it, so both land on the same value.
   useEffect(() => {
-    if ((LANG_CODES as readonly string[]).includes(langParam)) {
+    if ((LANGUAGE_CODES as readonly string[]).includes(langParam)) {
       try { localStorage.setItem("tora-language", langParam); } catch { /* non-fatal */ }
       setLanguage(langParam as LanguageCode);
     }

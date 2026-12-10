@@ -17,13 +17,13 @@ import KR from "@/translations/KR.json";
 /**
  * The five screens the homepage shows, in the homepage's order, read from the
  * site catalogue rather than restated in FoundingContent — the strings are
- * already natively reviewed in all eight languages, so this page says what the
+ * already natively reviewed in all nine languages, so this page says what the
  * homepage says without a single new key to translate. Server-side only: the
  * catalogues never reach the browser.
  */
 // `typeof EN`, not Record<string, string>: a renamed catalogue key should fail
 // the build here the way a missing _content key does, not render an empty heading
-// in eight languages.
+// in nine languages.
 const CATALOGUE: Record<LangCode, typeof EN> = {
   en: EN, es: ES, fr: FR, it: IT, pt: PT, jp: JP, cn: CN, tw: TW, kr: KR,
 };
