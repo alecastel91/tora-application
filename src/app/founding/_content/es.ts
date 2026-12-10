@@ -4,7 +4,7 @@ export const es: FoundingContent = {
   hero: {
     eyebrow: "Miembros Fundadores · Solicitudes abiertas",
     title: "La industria de la música de club, en un solo lugar",
-    subline: "Artistas, agentes, promotores y salas, conectados en una única red profesional.",
+    subline: "Artistas, agentes, promotores y venues, conectados en una única red profesional.",
     ctaPrimary: "Hazte Miembro Fundador",
     ctaSecondary: "Descubre cómo funciona",
     footer: "Where music meets",
@@ -15,7 +15,7 @@ export const es: FoundingContent = {
     items: [
       {
         title: "No hay un directorio central",
-        body: "Artistas, agentes, promotores y salas no tienen una plataforma común. La mayoría de las solicitudes de booking todavía empiezan con DMs en frío y correos sin respuesta.",
+        body: "Artistas, agentes, promotores y venues no tienen una plataforma común. La mayoría de las solicitudes de booking todavía empiezan con DMs en frío y correos sin respuesta.",
       },
       {
         title: "Los bookings internacionales están fuera del alcance de muchos",
@@ -23,7 +23,7 @@ export const es: FoundingContent = {
       },
       {
         title: "El mercado está controlado por unos pocos",
-        body: "Las oportunidades quedan en manos de unos pocos actores. Los artistas emergentes, los promotores independientes y las nuevas salas no tienen una forma estructurada de darse a conocer y ganar credibilidad.",
+        body: "Las oportunidades quedan en manos de unos pocos actores. Los artistas emergentes, los promotores independientes y los nuevos venues no tienen una forma estructurada de darse a conocer y ganar credibilidad.",
       },
       {
         title: "No hay un camino de la búsqueda al acuerdo firmado",
@@ -35,7 +35,7 @@ export const es: FoundingContent = {
     eyebrow: "La Solución",
     headingLead: "Una plataforma,",
     headingAccent: "cada booking",
-    body: "TORA conecta los cuatro pilares de la industria de la música de club — Artista, Agente, Promotor y Sala — en una única red profesional. Desde el primer contacto hasta la confirmación del pago, todo sucede en una sola plataforma, sin fricciones.",
+    body: "TORA conecta los cuatro pilares de la industria de la música de club — Artista, Agente, Promotor y Venue — en una única red profesional. Desde el primer contacto hasta la confirmación del pago, todo sucede en una sola plataforma, sin fricciones.",
     chooseRole: "Elige tu rol",
     tapToExplore: "Toca para explorar",
     allRoles: "Todos los roles",
@@ -43,13 +43,13 @@ export const es: FoundingContent = {
   roles: [
     { body: "DJs, artistas de directo y productores que buscan bookings internacionales y representación profesional." },
     { body: "Agencias de talento que gestionan rosters de artistas, giras, acuerdos y oportunidades internacionales." },
-    { body: "Organizadores de eventos que contratan talento, montan line-ups y gestionan alianzas con salas en todo el mundo." },
+    { body: "Organizadores de eventos que contratan talento, montan line-ups y gestionan alianzas con venues en todo el mundo." },
     { body: "Clubes y espacios de eventos que quieren atraer a los artistas adecuados y llenar su calendario." },
   ],
   deepdives: [
     {
       headline: ["Date a conocer.", "Consigue fechas en todo el mundo."],
-      body: "Un perfil verificado que te representa profesionalmente — géneros, redes, disponibilidad, press kit. Visible para promotores y salas de todo el mundo, no solo de tu ciudad.",
+      body: "Un perfil verificado que te representa profesionalmente — géneros, redes, disponibilidad, press kit. Visible para promotores y venues de todo el mundo, no solo de tu ciudad.",
       points: [
         "Búsqueda y descubrimiento global",
         "Calendario y disponibilidad compartidos",
@@ -71,7 +71,7 @@ export const es: FoundingContent = {
     },
     {
       headline: ["Encuentra al artista ideal.", "Monta el line-up perfecto."],
-      body: "Busca artistas por género, ubicación y disponibilidad. Encuentra salas para tus eventos. Envía ofertas de booking directamente, sin intermediarios salvo que los necesites.",
+      body: "Busca artistas por género, ubicación y disponibilidad. Encuentra venues para tus eventos. Envía ofertas de booking directamente, sin intermediarios salvo que los necesites.",
       points: [
         "Filtros de género + ubicación + disponibilidad",
         "Propuestas directas a artistas o agentes",
@@ -82,9 +82,9 @@ export const es: FoundingContent = {
     },
     {
       headline: ["Hazte visible.", "Llena tu calendario."],
-      body: "Tu perfil de sala es visible para artistas y agentes que planifican giras. Publica tus fechas libres, aforo y géneros — TORA te presenta a las personas adecuadas en el momento oportuno.",
+      body: "Tu perfil de venue es visible para artistas y agentes que planifican giras. Publica tus fechas libres, aforo y géneros — TORA te presenta a las personas adecuadas en el momento oportuno.",
       points: [
-        "Perfil de sala con aforo y especificaciones",
+        "Perfil de venue con aforo y especificaciones",
         "Calendario de fechas disponibles",
         "Aviso anticipado de artistas en gira",
         "Recibe propuestas de booking",
@@ -109,7 +109,7 @@ export const es: FoundingContent = {
     body: "Planifica rutas, gana visibilidad en los mercados adecuados y comparte el coste de traer artistas internacionales a tu ciudad.",
     tiles: [
       { title: "Agenda de viajes y alertas", body: "Publica dónde estarás; las personas adecuadas reciben aviso por adelantado cuando un artista relevante va a pasar por su zona." },
-      { title: "Tour Kickstart", body: "Varias salas coorganizan al mismo artista en gira y se reparten los costes." },
+      { title: "Tour Kickstart", body: "Varios venues coorganizan al mismo artista en gira y se reparten los costes." },
     ],
   },
   why: {
@@ -165,12 +165,12 @@ export const es: FoundingContent = {
       travel: {
         label: "Viajes y alertas",
         title: "Agenda de viajes y alertas inteligentes",
-        body: "Publica dónde estarás y cuándo. TORA te presenta al mercado adecuado y avisa por adelantado a salas y promotores cuando un artista relevante va a su ciudad.",
+        body: "Publica dónde estarás y cuándo. TORA te presenta al mercado adecuado y avisa por adelantado a venues y promotores cuando un artista relevante va a su ciudad.",
       },
       tour: {
         label: "Gira",
         title: "Tour Kickstart",
-        body: "Promotores y salas coorganizan al mismo artista en gira: comparten los gastos de viaje y los riesgos, haciendo viables bookings que antes eran imposibles.",
+        body: "Promotores y venues coorganizan al mismo artista en gira: comparten los gastos de viaje y los riesgos, haciendo viables bookings que antes eran imposibles.",
       },
     },
   },

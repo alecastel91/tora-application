@@ -4,7 +4,7 @@ export const fr: FoundingContent = {
   hero: {
     eyebrow: "Membres Fondateurs · Candidatures ouvertes",
     title: "L'industrie de la musique club, réunie au même endroit",
-    subline: "Artistes, agents, promoteurs et lieux, rassemblés au sein d'un même réseau professionnel.",
+    subline: "Artistes, agents, promoteurs et venues, rassemblés au sein d'un même réseau professionnel.",
     ctaPrimary: "Devenir Membre Fondateur",
     ctaSecondary: "Découvrir le fonctionnement",
     footer: "Where music meets",
@@ -15,7 +15,7 @@ export const fr: FoundingContent = {
     items: [
       {
         title: "Aucun annuaire central",
-        body: "Artistes, agents, promoteurs et lieux n'ont aucune plateforme commune. La plupart des demandes de booking commencent encore par des DM envoyés à l'aveugle et des e-mails restés sans réponse.",
+        body: "Artistes, agents, promoteurs et venues n'ont aucune plateforme commune. La plupart des demandes de booking commencent encore par des DM envoyés à l'aveugle et des e-mails restés sans réponse.",
       },
       {
         title: "Les bookings internationaux sont hors de portée",
@@ -23,7 +23,7 @@ export const fr: FoundingContent = {
       },
       {
         title: "Le marché est verrouillé",
-        body: "Les opportunités restent aux mains de quelques acteurs. Les artistes émergents, les promoteurs indépendants et les nouveaux lieux n'ont aucun moyen structuré de se faire connaître et de gagner en crédibilité.",
+        body: "Les opportunités restent aux mains de quelques acteurs. Les artistes émergents, les promoteurs indépendants et les venues qui se lancent n'ont aucun moyen structuré de se faire connaître et de gagner en crédibilité.",
       },
       {
         title: "Aucun parcours continu de la recherche à la signature",
@@ -43,13 +43,13 @@ export const fr: FoundingContent = {
   roles: [
     { body: "DJs, live acts et producteurs en quête de bookings à l'international et d'une représentation professionnelle." },
     { body: "Agences de talents gérant des rosters d'artistes, des tournées, des accords et des opportunités internationales." },
-    { body: "Organisateurs d'événements qui bookent des artistes, construisent des line-ups et gèrent des partenariats avec des lieux à travers le monde." },
+    { body: "Organisateurs d'événements qui bookent des artistes, construisent des line-ups et gèrent des partenariats avec des venues à travers le monde." },
     { body: "Clubs et espaces événementiels qui veulent attirer les bons artistes et remplir leur calendrier." },
   ],
   deepdives: [
     {
       headline: ["Faites-vous découvrir.", "Bookez à l'international."],
-      body: "Un profil vérifié qui vous représente professionnellement — genres, réseaux sociaux, disponibilités, press kit. Visible par les promoteurs et les lieux du monde entier, pas seulement dans votre ville.",
+      body: "Un profil vérifié qui vous représente professionnellement — genres, réseaux sociaux, disponibilités, press kit. Visible par les promoteurs et les venues du monde entier, pas seulement dans votre ville.",
       points: [
         "Recherche et découverte à l'échelle mondiale",
         "Partage de calendrier et de disponibilités",
@@ -71,7 +71,7 @@ export const fr: FoundingContent = {
     },
     {
       headline: ["Trouvez le bon artiste.", "Composez le bon line-up."],
-      body: "Recherchez des artistes par genre, localisation et disponibilité. Trouvez des lieux pour accueillir vos événements. Envoyez des propositions de booking directement — sans intermédiaire, sauf si vous en voulez un.",
+      body: "Recherchez des artistes par genre, localisation et disponibilité. Trouvez des venues pour accueillir vos événements. Envoyez des propositions de booking directement — sans intermédiaire, sauf si vous en voulez un.",
       points: [
         "Filtres genre + localisation + disponibilité",
         "Propositions directes aux artistes ou aux agents",
@@ -82,9 +82,9 @@ export const fr: FoundingContent = {
     },
     {
       headline: ["Faites-vous remarquer.", "Remplissez votre calendrier."],
-      body: "Votre profil de lieu est visible par les artistes et les agents qui planifient des tournées. Renseignez vos dates, votre capacité et vos genres — TORA vous met en avant auprès des bonnes personnes au bon moment.",
+      body: "Votre profil de venue est visible par les artistes et les agents qui planifient des tournées. Renseignez vos dates, votre capacité et vos genres — TORA vous met en avant auprès des bonnes personnes au bon moment.",
       points: [
-        "Profil de lieu avec capacité et caractéristiques",
+        "Profil de venue avec capacité et caractéristiques",
         "Calendrier de disponibilité des dates",
         "Alertes en amont sur les artistes en tournée",
         "Propositions de booking entrantes",
@@ -109,7 +109,7 @@ export const fr: FoundingContent = {
     body: "Planifiez vos itinéraires, faites-vous repérer sur les bons marchés et partagez les frais de déplacement des artistes internationaux d'un pays à l'autre.",
     tiles: [
       { title: "Agenda de voyage et alertes", body: "Publiez où vous serez ; les bonnes personnes sont prévenues à l'avance lorsqu'un artiste qui les intéresse passe dans leur région." },
-      { title: "Tour Kickstart", body: "Accueillez un même artiste en tournée à plusieurs lieux et partagez les coûts." },
+      { title: "Tour Kickstart", body: "Accueillez un même artiste en tournée à plusieurs venues et partagez les coûts." },
     ],
   },
   why: {
@@ -165,12 +165,12 @@ export const fr: FoundingContent = {
       travel: {
         label: "Voyage et alertes",
         title: "Agenda de voyage et alertes intelligentes",
-        body: "Publiez où et quand vous serez. TORA vous met en avant sur le bon marché et prévient à l'avance les lieux et les promoteurs lorsqu'un artiste qui les intéresse passe dans leur ville.",
+        body: "Publiez où et quand vous serez. TORA vous met en avant sur le bon marché et prévient à l'avance les venues et les promoteurs lorsqu'un artiste qui les intéresse passe dans leur ville.",
       },
       tour: {
         label: "Tournée",
         title: "Tour Kickstart",
-        body: "Promoteurs et lieux accueillent ensemble le même artiste en tournée — frais de voyage et risques partagés, pour rendre viables des bookings jusqu'ici impossibles.",
+        body: "Promoteurs et venues accueillent ensemble le même artiste en tournée — frais de voyage et risques partagés, pour rendre viables des bookings jusqu'ici impossibles.",
       },
     },
   },

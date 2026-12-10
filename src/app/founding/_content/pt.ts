@@ -4,7 +4,7 @@ export const pt: FoundingContent = {
   hero: {
     eyebrow: "Membros Fundadores · Candidaturas abertas",
     title: "A indústria da música de clube, em um só lugar",
-    subline: "Artistas, Agentes, Promotores e Casas, conectados em uma única rede profissional.",
+    subline: "Artistas, Agentes, Promotores e Venues, conectados em uma única rede profissional.",
     ctaPrimary: "Torne-se Membro Fundador",
     ctaSecondary: "Veja como funciona",
     footer: "Where music meets",
@@ -15,7 +15,7 @@ export const pt: FoundingContent = {
     items: [
       {
         title: "Sem diretório central",
-        body: "Artistas, agentes, promotores e casas não têm uma plataforma em comum. A maioria dos bookings ainda começa com mensagens frias no direct e emails sem resposta.",
+        body: "Artistas, agentes, promotores e venues não têm uma plataforma em comum. A maioria dos bookings ainda começa com mensagens frias no direct e emails sem resposta.",
       },
       {
         title: "Bookings internacionais são inacessíveis",
@@ -23,7 +23,7 @@ export const pt: FoundingContent = {
       },
       {
         title: "O mercado é fechado por gatekeepers",
-        body: "As oportunidades ficam na mão de poucos. Artistas emergentes, promotores independentes e novas casas não têm um caminho estruturado para serem descobertos e ganharem credibilidade.",
+        body: "As oportunidades ficam na mão de poucos. Artistas emergentes, promotores independentes e novas venues não têm um caminho estruturado para serem descobertos e ganharem credibilidade.",
       },
       {
         title: "Nenhum caminho da busca ao acordo fechado",
@@ -43,13 +43,13 @@ export const pt: FoundingContent = {
   roles: [
     { body: "DJs, projetos ao vivo e produtores em busca de bookings globais e representação profissional." },
     { body: "Agências de talentos que gerenciam rosters de artistas, turnês, acordos e oportunidades internacionais." },
-    { body: "Organizadores de eventos que contratam talentos, montam line-ups e gerenciam parcerias com casas no mundo inteiro." },
-    { body: "Clubes e casas de eventos que querem atrair os artistas certos e preencher a agenda." },
+    { body: "Organizadores de eventos que contratam talentos, montam line-ups e gerenciam parcerias com venues no mundo inteiro." },
+    { body: "Clubes e espaços de eventos que querem atrair os artistas certos e preencher a agenda." },
   ],
   deepdives: [
     {
       headline: ["Seja descoberto.", "Feche bookings no mundo todo."],
-      body: "Um perfil verificado que representa você profissionalmente — gêneros, redes sociais, disponibilidade, press kit. Visível para promotores e casas do mundo inteiro, não só da sua cidade.",
+      body: "Um perfil verificado que representa você profissionalmente — gêneros, redes sociais, disponibilidade, press kit. Visível para promotores e venues do mundo inteiro, não só da sua cidade.",
       points: [
         "Busca e descoberta global",
         "Compartilhamento de agenda e disponibilidade",
@@ -71,7 +71,7 @@ export const pt: FoundingContent = {
     },
     {
       headline: ["Encontre o artista certo.", "Monte o line-up certo."],
-      body: "Busque artistas por gênero, localização e disponibilidade. Encontre casas para receber seus eventos. Envie propostas de booking diretamente — sem intermediário, a menos que você queira um.",
+      body: "Busque artistas por gênero, localização e disponibilidade. Encontre venues para receber seus eventos. Envie propostas de booking diretamente — sem intermediário, a menos que você queira um.",
       points: [
         "Filtros de gênero + localização + disponibilidade",
         "Propostas diretas para artistas ou agentes",
@@ -82,13 +82,13 @@ export const pt: FoundingContent = {
     },
     {
       headline: ["Seja visto.", "Preencha sua agenda."],
-      body: "O perfil da sua casa fica visível para artistas e agentes planejando turnês. Defina suas datas, capacidade e gêneros — a TORA mostra sua casa para as pessoas certas na hora certa.",
+      body: "O perfil da sua venue fica visível para artistas e agentes planejando turnês. Defina suas datas, capacidade e gêneros — a TORA mostra sua venue para as pessoas certas na hora certa.",
       points: [
-        "Perfil da casa com capacidade e especificações técnicas",
+        "Perfil da venue com capacidade e especificações técnicas",
         "Calendário de disponibilidade de datas",
         "Alertas antecipados de artistas em turnê",
         "Propostas de booking recebidas",
-        "Tour Kickstart: receba artistas em turnê junto com outras casas",
+        "Tour Kickstart: receba artistas em turnê junto com outras venues",
       ],
     },
   ],
@@ -109,7 +109,7 @@ export const pt: FoundingContent = {
     body: "Planeje rotas, seja visto pelos mercados certos e divida o custo de levar artistas internacionais de um país a outro.",
     tiles: [
       { title: "Agenda de viagem e alertas", body: "Publique onde você vai estar; as pessoas certas são avisadas com antecedência quando um artista relevante chega à sua região." },
-      { title: "Tour Kickstart", body: "Receba um artista em turnê junto com outras casas e divida os custos." },
+      { title: "Tour Kickstart", body: "Receba um artista em turnê junto com outras venues e divida os custos." },
     ],
   },
   why: {
@@ -165,12 +165,12 @@ export const pt: FoundingContent = {
       travel: {
         label: "Viagens e alertas",
         title: "Agenda de viagem e alertas inteligentes",
-        body: "Publique onde você vai estar e quando. A TORA mostra seu perfil para o mercado certo e avisa casas e promotores com antecedência quando um artista relevante chega à cidade.",
+        body: "Publique onde você vai estar e quando. A TORA mostra seu perfil para o mercado certo e avisa venues e promotores com antecedência quando um artista relevante chega à cidade.",
       },
       tour: {
         label: "Turnê",
         title: "Tour Kickstart",
-        body: "Promotores e casas recebem juntos o mesmo artista em turnê — dividem os custos de viagem, compartilham o risco e viabilizam bookings que antes eram impossíveis.",
+        body: "Promotores e venues recebem juntos o mesmo artista em turnê — dividem os custos de viagem, compartilham o risco e viabilizam bookings que antes eram impossíveis.",
       },
     },
   },
