@@ -7,7 +7,7 @@ TORA Landing Page is a Next.js application for collecting pre-launch application
 - **Admin URL**: https://torahub.io/admin
   (password: set as `ADMIN_PASSWORD` in Vercel — never record the value here)
 - **Tech**: Next.js 16, TypeScript, Tailwind v4, Framer Motion, Supabase, Resend, Vercel, Plausible
-- **i18n**: 8 languages (EN/ES/FR/IT/PT-BR/JP/CN/KR), 557-key catalogs in `src/translations/`, all natively reviewed (Aug 2026). Separate typed content system for `/founding` in `src/app/founding/_content/`.
+- **i18n**: 9 languages (EN/ES/FR/IT/PT-BR/JP/CN/TW/KR; TW = Traditional Chinese, stored as `zh-Hant`) in `src/translations/`. **All non-English wording follows `../TORA-Localization-Guidelines.md`** (absolute reference since 2026-12-10; it overrides any older terminology note in this file). Separate typed content system for `/founding` in `src/app/founding/_content/`.
 
 ## Deployment Topology (as of April 12, 2026)
 
@@ -52,11 +52,11 @@ The old Mumbai project (`jzhrtaivrfegxbvpkfjg`) is frozen, read-only, and delete
 - A native JP reviewer's PDF set the bar; every language then got a native pass
   (founding + website catalogs), CN/KR got adversarial second opinions, and a
   full 8-language transcript PDF went to external reviewers (3 deltas came back).
-- **PT is Brazilian Portuguese** (você, turnê, gerenciar; venue = **"casa"**; BR
-  city names). Terminology rules: JP venue = **ベニュー** (never 会場) in marketing;
-  CN roles in prose = 艺人/经纪人/主办方/场地; KR = 아티스트/에이전트/프로모터/베뉴;
-  IT/FR marketing use booking/cachet loanwords (legal pages keep formal native terms).
-- Brand terms stay English everywhere: TORA, Tour Kickstart (NOT "Kickstarter"),
+- **PT is Brazilian Portuguese** (você, turnê, cachê; venue = **Venue**; BR city
+  names). Terminology now lives in `../TORA-Localization-Guidelines.md` (JP venue
+  ヴェニュー, booking ブッキング; CN 艺人/经纪人/主办方/场地 + 演出/演出邀约; TW Taiwan
+  usage; KR 아티스트/에이전트/프로모터/베뉴; ES/FR/IT/PT Venue + Booking).
+- Brand terms stay English everywhere: TORA, Premium, Monthly, Yearly, Tour Kickstart (NOT "Kickstarter"),
   "WHERE MUSIC MEETS" (incl. the `tagline` key), torahub.io,
   role names as labels. `where_music_meets` and `tagline` are both English in all 8.
 
@@ -479,7 +479,7 @@ Gmail iOS auto-inverts dark emails for some users in light mode — discovered t
 - Dynamic table selection based on environment mode
 
 ### Multi-Language Support
-8 languages supported: English, Spanish, French, German, Italian, Portuguese, Japanese, Chinese
+9 languages supported: English, Spanish, French, Italian, Brazilian Portuguese, Japanese, Simplified Chinese, Traditional Chinese (Taiwan usage), Korean — wording per `../TORA-Localization-Guidelines.md`
 
 ### Email Integration
 - Resend API for transactional emails
