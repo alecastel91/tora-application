@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { RecapView } from "./RecapView";
+import { InsightsView } from "./InsightsView";
 import { ModerationView, fetchReports, type Report } from "./ModerationView";
 import { OrganisationsView } from "./OrganisationsView";
 import { ArtistDraftsView, fetchDrafts, type ArtistDraft } from "./ArtistDraftsView";
@@ -106,6 +107,9 @@ function addProfileAccountMatches(app: Application, all: Application[]): boolean
     );
 }
 
+// The dashboard's views, in tab order, with their labels.
+const VIEWS = { applications: 'Applications', recap: 'Recap', insights: 'Insights', moderation: 'Moderation', organisations: 'Agencies' } as const;
+
 export default function AdminDashboard() {
     const [isAuthenticated, setIsAuthenticated] = useState(false);
     const [password, setPassword] = useState("");
@@ -127,7 +131,9 @@ export default function AdminDashboard() {
     // Pre-launch: invitations are PROFILE_ONLY unless ticked as a founder exception (friends).
     const [fullAccess, setFullAccess] = useState<Record<string, boolean>>({});
     const accessFor = (id: string) => (fullAccess[id] ? 'FULL' : 'PROFILE_ONLY');
-    const [view, setView] = useState<'applications' | 'recap' | 'moderation' | 'organisations'>('applications');
+    const [view, setView] = useState<keyof typeof VIEWS>('applications');
+    // Insights stays mounted once opened, so its numbers and open lists survive a tab switch.
+    const [insightsOpened, setInsightsOpened] = useState(false);
     const [verifyPendingCount, setVerifyPendingCount] = useState<number | null>(null);
     // One moderation queue (profiles, messages, posts) feeds the tab and its dot.
     const [reports, setReports] = useState<Report[] | null>(null);
@@ -775,14 +781,14 @@ export default function AdminDashboard() {
 
                 {/* View toggle + role filter */}
                 <div className="flex flex-wrap items-center gap-2 mb-6">
-                    {(['applications', 'recap', 'moderation', 'organisations'] as const).map((v) => (
+                    {(Object.keys(VIEWS) as (keyof typeof VIEWS)[]).map((v) => (
                         <button
                             key={v}
-                            onClick={() => setView(v)}
+                            onClick={() => { setView(v); if (v === 'insights') setInsightsOpened(true); }}
                             className={`px-4 py-2 rounded text-xs uppercase tracking-wider transition-colors ${view === v ? 'bg-white/10 text-white border border-white/20' : 'text-white/50 hover:text-white border border-white/10'}`}
                             style={{ fontFamily: 'var(--font-rajdhani), sans-serif' }}
                         >
-                            {v === 'applications' ? 'Applications' : v === 'recap' ? 'Recap' : v === 'moderation' ? 'Moderation' : 'Agencies'}
+                            {VIEWS[v]}
                             {v === 'applications' && !!drafts?.length && (
                                 <span className="ml-2 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-infrared px-1 align-middle text-[11px] font-bold text-white" title="Artists added by agents, waiting for review">{drafts.length}</span>
                             )}
@@ -813,6 +819,7 @@ export default function AdminDashboard() {
                 </div>
 
                 {view === 'recap' && <RecapView applications={applications} />}
+                {insightsOpened && <div hidden={view !== 'insights'}><InsightsView /></div>}
                 {view === 'organisations' && <OrganisationsView />}
                 {view === 'moderation' && <ModerationView endpoint="/api/admin/moderation" reports={reports} onChange={setReports} loadError={reportsError} />}
 

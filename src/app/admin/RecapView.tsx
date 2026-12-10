@@ -37,7 +37,7 @@ function Bar({ label, value, max }: { label: string; value: number; max: number 
   );
 }
 
-function Ranking({ title, data, limit = 10 }: { title: string; data: [string, number][]; limit?: number }) {
+export function Ranking({ title, data, limit = 10 }: { title: string; data: [string, number][]; limit?: number }) {
   const [expanded, setExpanded] = useState(false);
   const max = data.length ? data[0][1] : 0;
   const shown = expanded ? data : data.slice(0, limit);
