@@ -2,7 +2,6 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ROLE_COLORS } from '@/lib/roleColors';
-import { INSIGHT_PLANS, INSIGHT_ROLES, STEP_LABEL } from '@/lib/insights';
 import { Ranking } from './RecapView';
 
 /**
@@ -17,12 +16,24 @@ import { Ranking } from './RecapView';
  * plan prices here: those live in tora-backend pricing.js, tora-app money.js
  * and the tokushoho page only.
  */
-const ROLES = INSIGHT_ROLES;
+const ROLES = ['ARTIST', 'AGENT', 'PROMOTER', 'VENUE'] as const;
 type Role = (typeof ROLES)[number];
 type ByRole = Record<Role, number>;
 
 const RANGES = [7, 30, 90, 365] as const;
-const PLANS = INSIGHT_PLANS;
+const PLANS = ['FREE', 'TRIAL', 'MONTHLY', 'YEARLY'] as const;
+
+// The funnel steps in order; a member's stage is one of them.
+const STEP_LABEL: Record<string, string> = {
+  signed_up: 'Signed up',
+  profile_complete: 'Profile complete',
+  verified: 'Verified',
+  first_like: 'First like',
+  first_connection: 'First connection',
+  first_offer: 'First offer',
+  first_booking: 'First booking',
+  paying: 'Paying',
+};
 
 type Insights = {
   generatedAt: string;
@@ -34,11 +45,14 @@ type Insights = {
     newInRange: number; newByWeek: { week: string; accounts: number }[];
   };
   activity: { active7: number; active30: number; byRole30: ByRole; neverReturned: number };
-  // inRange is null for steps with no date (profile_complete, paying).
-  funnel: { step: string; total: number; inRange: number | null; byRole: ByRole }[];
+  // byRole counts accounts holding the role (one profile per role per account).
+  // inRange / inRangeByRole are null for steps with no date (profile_complete, paying).
+  funnel: { step: string; total: number; inRange: number | null; byRole: ByRole; inRangeByRole: ByRole | null }[];
   marketplace: {
     offersInRange: number; acceptedInRange: number; declinedInRange: number;
     openInRange: number; cancelledInRange: number;
+    // Deals made in range, counted once per role on them (an agent-led booking counts for its artist).
+    byRole: Record<Role, { offers: number; bookings: number }>;
     // accepted / (accepted + declined) of offers made in range; open and cancelled are left out.
     acceptRate: number | null; medianHoursToFirstResponse: number | null;
     bookingsByCountry: { country: string; bookings: number }[];
@@ -73,26 +87,6 @@ const pill = (on: boolean) =>
 const n = (v: number | null | undefined) => (v == null ? '—' : v.toLocaleString('en-US'));
 const pct = (part: number, whole: number) => (whole > 0 ? `${Math.round((part / whole) * 100)}%` : '—');
 const day = (iso: string | null) => (iso ? iso.slice(0, 10) : '—');
-
-// The backend lists only weeks with sign-ups; quiet weeks are put back as 0
-// so a stall shows as a gap, not as weeks that follow each other.
-function fillWeeks(listed: { week: string; accounts: number }[], from: string, to: string) {
-  const byWeek = new Map(listed.map((w) => [w.week, w.accounts]));
-  const step = 7 * 86400000;
-  const first = listed.length ? Date.parse(`${listed[0].week}T00:00:00Z`) : NaN;
-  const start = Date.parse(from), end = Date.parse(to);
-  if (Number.isNaN(first) || Number.isNaN(start) || Number.isNaN(end)) return listed;
-  // Walk from the listed week grid, so the filled keys line up with the backend's.
-  let t = first - Math.floor((first - start) / step) * step;
-  if (t > start) t -= step;
-  const out: { week: string; accounts: number }[] = [];
-  for (; t <= end && out.length < 60; t += step) {
-    const week = new Date(t).toISOString().slice(0, 10);
-    out.push({ week, accounts: byWeek.get(week) ?? 0 });
-  }
-  // A listed week off the grid (should not happen) falls back to the list as sent.
-  return out.filter((o) => byWeek.has(o.week)).length === listed.length ? out : listed;
-}
 
 async function getJson<T>(url: string): Promise<T> {
   const res = await fetch(url, { credentials: 'include', cache: 'no-store' });
@@ -137,7 +131,8 @@ const tdR = `${td} text-right`;
 function Funnel({ steps }: { steps: Insights['funnel'] }) {
   const [role, setRole] = useState<Role | 'ALL'>('ALL');
   const [scope, setScope] = useState<'total' | 'inRange'>('total');
-  const value = (s: Insights['funnel'][number]) => (role === 'ALL' ? s[scope] : s.byRole[role] ?? 0);
+  const value = (s: Insights['funnel'][number]) =>
+    role === 'ALL' ? s[scope] : scope === 'total' ? s.byRole[role] : s.inRangeByRole?.[role] ?? null;
   // "Ever" is a share of sign-ups. "In range" counts members whose step first
   // happened in the range, whoever signed up when, so it is no cohort: bars
   // scale to the largest step and no percentage is shown. Undated steps
@@ -150,19 +145,15 @@ function Funnel({ steps }: { steps: Insights['funnel'] }) {
       <div className="flex flex-wrap items-center gap-2 mb-4">
         <div className="text-white/60 text-xs uppercase tracking-wider mr-auto">Where people stop</div>
         <button className={pill(scope === 'total')} onClick={() => setScope('total')}>Ever</button>
-        <button className={pill(scope === 'inRange')} onClick={() => { setScope('inRange'); setRole('ALL'); }}>In range</button>
+        <button className={pill(scope === 'inRange')} onClick={() => setScope('inRange')}>In range</button>
         <span className="w-2" />
         {(['ALL', ...ROLES] as const).map((r) => (
-          <button key={r} className={pill(role === r)} disabled={scope === 'inRange' && r !== 'ALL'} onClick={() => setRole(r)}>
+          <button key={r} className={pill(role === r)} onClick={() => setRole(r)}>
             {r === 'ALL' ? 'All' : r}
           </button>
         ))}
       </div>
-      <div className="text-white/30 text-xs mb-3">
-        {scope === 'inRange'
-          ? 'Members whose step first happened in the range. Per-role split is available for “Ever” only.'
-          : role === 'ALL' ? 'Accounts that ever reached each step.' : 'Profiles of this role that ever reached each step (sign-ups count profiles too).'}
-      </div>
+      {scope === 'inRange' && <div className="text-white/30 text-xs mb-3">Accounts whose step first happened in the range, whenever they signed up.</div>}
       <div className="space-y-2">
         {steps.map((s, i) => {
           const v = value(s);
@@ -276,9 +267,7 @@ function Members() {
       const d = await getJson<MemberPage>(`/api/admin/insights/members?${p}`);
       // The filters changed while this page loaded: it belongs to the old list.
       if (currentKey.current !== key) return;
-      // The cursor is an offset over a list that moves as members log in, so a
-      // row can come back on the next page: keep the first copy.
-      setRows((r) => { const seen = new Set(r.map((m) => m.userId)); return [...r, ...d.rows.filter((m) => !seen.has(m.userId))]; });
+      setRows((r) => [...r, ...d.rows]);
       setCursor(d.nextCursor);
     } catch (e) {
       if (currentKey.current === key) setError(e instanceof Error ? e.message : 'Failed to load');
@@ -408,10 +397,7 @@ export function InsightsView() {
   }
 
   const { members, activity, funnel, marketplace: mk, cities, monetisation: money, acquisition } = data;
-  const reached = (step: string) => funnel.find((s) => s.step === step)?.byRole;
-  const offersByRole = reached('first_offer');
-  const bookingsByRole = reached('first_booking');
-  const weeks = fillWeeks(members.newByWeek, data.range.from, data.range.to);
+  const weeks = members.newByWeek;
   const weekMax = weeks.reduce((m, w) => Math.max(m, w.accounts), 0);
 
   return (
@@ -434,7 +420,7 @@ export function InsightsView() {
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
-              <tr><Th>Role</Th><Th right>Profiles</Th><Th right>Seen in 30d</Th><Th right>Paying</Th><Th right>In an offer</Th><Th right>Booked</Th></tr>
+              <tr><Th>Role</Th><Th right>Profiles</Th><Th right>Seen in 30d</Th><Th right>Paying</Th><Th right>Offers · {data.range.days}d</Th><Th right>Bookings · {data.range.days}d</Th></tr>
             </thead>
             <tbody>
               {ROLES.map((r) => (
@@ -443,14 +429,14 @@ export function InsightsView() {
                   <td className={tdR}>{n(members.byRole[r])}</td>
                   <td className={tdR}>{n(activity.byRole30[r])}</td>
                   <td className={tdR}>{n(money.payingByRole[r])}</td>
-                  <td className={tdR}>{n(offersByRole?.[r])}</td>
-                  <td className={tdR}>{n(bookingsByRole?.[r])}</td>
+                  <td className={tdR}>{n(mk.byRole[r]?.offers)}</td>
+                  <td className={tdR}>{n(mk.byRole[r]?.bookings)}</td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
-        <div className="text-white/30 text-xs mt-3">Profiles, in an offer and booked count profiles (one account can hold several roles; an offer counts for both sides, sent or received), all time. Seen and paying count accounts. “Seen” is the last login or app use, refreshed at most every 6 hours.</div>
+        <div className="text-white/30 text-xs mt-3">Profiles count profiles (one account can hold several roles). Offers and bookings count deals made in the range, once for each role on them, sent or received; an agent-led booking also counts for its artist. Seen and paying count accounts. “Seen” is the last login or app use, refreshed at most every 6 hours.</div>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
