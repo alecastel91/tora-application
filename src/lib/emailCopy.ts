@@ -20,6 +20,8 @@ export { normLang, type EmailLang };
 type Catalog = Record<string, Record<string, string | string[]>>;
 const CATALOG: Record<EmailLang, Catalog> = { en, ja, zh, 'zh-Hant': zhHant, ko, es, fr, it, pt } as Record<EmailLang, Catalog>;
 const LOCALE: Record<EmailLang, string> = { en: 'en-GB', ja: 'ja-JP', zh: 'zh-CN', 'zh-Hant': 'zh-TW', ko: 'ko-KR', es: 'es-ES', fr: 'fr-FR', it: 'it-IT', pt: 'pt-BR' };
+// A Traditional string the catalog lacks reads Simplified before English, as on the backend.
+const LANG_FALLBACK: Partial<Record<EmailLang, EmailLang>> = { 'zh-Hant': 'zh' };
 const NAME_VARS = ['firstName', 'name'];
 
 function fill(str: string, vars: Record<string, string | number | undefined | null>) {
@@ -46,7 +48,8 @@ export function copyFor(lang?: string | null): T {
   return (path, vars = {}) => {
     const dot = path.indexOf('.');
     const group = path.slice(0, dot); const key = path.slice(dot + 1);
-    const str = CATALOG[L][group]?.[key] ?? CATALOG.en[group]?.[key];
+    const fb = LANG_FALLBACK[L];
+    const str = CATALOG[L][group]?.[key] ?? (fb && CATALOG[fb][group]?.[key]) ?? CATALOG.en[group]?.[key];
     if (typeof str !== 'string') throw new Error(`Missing email copy: ${path}`);
     return fill(str, vars);
   };
