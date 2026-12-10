@@ -1,10 +1,12 @@
 'use client';
 
 import React, { createContext, useContext, useState, useEffect } from 'react';
+import { usePathname } from 'next/navigation';
 import EN_TRANSLATIONS from '@/translations/EN.json';
+import { htmlLang } from '@/lib/langCode';
 
 /** The site's languages, by picker code. CN is Simplified Chinese, TW Traditional. */
-export const LANGUAGE_CODES = ['CN', 'TW', 'EN', 'ES', 'FR', 'IT', 'JP', 'KR', 'PT'] as const;
+export const LANGUAGE_CODES = ['EN', 'ES', 'FR', 'IT', 'PT', 'JP', 'CN', 'TW', 'KR'] as const;
 export type LanguageCode = (typeof LANGUAGE_CODES)[number];
 
 interface LanguageContextType {
@@ -90,6 +92,15 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
     }
   }, [language, hydrated]);
 
+  // <html lang> follows the site language, except on a page that sets its own
+  // (usePageLang: /founding/<lang>, public profiles). Re-checked on every
+  // navigation, so leaving such a page hands the attribute back.
+  const pathname = usePathname();
+  useEffect(() => {
+    const el = document.documentElement;
+    if (!el.dataset.pageLang) el.lang = htmlLang(language);
+  }, [language, pathname]);
+
   const setLanguage = (lang: LanguageCode) => {
     setLanguageState(lang);
   };
@@ -112,4 +123,14 @@ export function useLanguage() {
     throw new Error('useLanguage must be used within a LanguageProvider');
   }
   return context;
+}
+
+/** For a page whose language is its own, not the site picker's: sets <html lang> while mounted. */
+export function usePageLang(code: string) {
+  useEffect(() => {
+    const el = document.documentElement;
+    el.lang = htmlLang(code);
+    el.dataset.pageLang = code;
+    return () => { delete el.dataset.pageLang; };
+  }, [code]);
 }

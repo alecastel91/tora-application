@@ -5,21 +5,15 @@ import Link from "next/link";
 import Image from "next/image";
 import { motion } from "framer-motion";
 import { usePathname } from "next/navigation";
-import { useLanguage } from "@/contexts/LanguageContext";
+import { useLanguage, LANGUAGE_CODES, type LanguageCode } from "@/contexts/LanguageContext";
 
 const sgFont = { fontFamily: 'var(--font-space-grotesk), sans-serif' } as React.CSSProperties;
 
-const LANGUAGES = [
-    { code: 'EN' as const, label: 'EN' },
-    { code: 'ES' as const, label: 'ES' },
-    { code: 'FR' as const, label: 'FR' },
-    { code: 'IT' as const, label: 'IT' },
-    { code: 'PT' as const, label: 'PT' },
-    { code: 'JP' as const, label: '日本語' },
-    { code: 'CN' as const, label: '简体中文' },
-    { code: 'TW' as const, label: '繁體中文' },
-    { code: 'KR' as const, label: '한국어' },
-];
+// A Record, so a language added to LANGUAGE_CODES without a label fails the build.
+const LABELS: Record<LanguageCode, string> = {
+    EN: 'EN', ES: 'ES', FR: 'FR', IT: 'IT', PT: 'PT', JP: '日本語', CN: '简体中文', TW: '繁體中文', KR: '한국어',
+};
+const LANGUAGES = LANGUAGE_CODES.map((code) => ({ code, label: LABELS[code] }));
 
 export function TopNav() {
     const pathname = usePathname();

@@ -1,7 +1,8 @@
 "use client";
 
-import { createContext, useContext, useEffect, useSyncExternalStore, type ReactNode } from "react";
-import { normLang } from "@/lib/langCode";
+import { createContext, useContext, useSyncExternalStore, type ReactNode } from "react";
+import { isTraditionalTag } from "@/lib/langCode";
+import { usePageLang } from "@/contexts/LanguageContext";
 
 /* Labels of the public artist page in the site's 9 languages. Typed like the
    /founding content: a missing label in any language fails the build. Section
@@ -212,7 +213,7 @@ function detect(): Lang {
   }
   for (const l of navigator.languages || [navigator.language]) {
     // zh-TW / zh-HK / zh-Hant read Traditional; any other zh is Simplified.
-    const code = normLang(l) === "zh-Hant" ? "TW" : FROM_BROWSER[String(l).slice(0, 2).toLowerCase()];
+    const code = isTraditionalTag(l) ? "TW" : FROM_BROWSER[String(l).slice(0, 2).toLowerCase()];
     if (code) return code;
   }
   return "EN";
@@ -225,9 +226,7 @@ const noSubscribe = () => () => {};
 export function PageLang({ children }: { children: ReactNode }) {
   // English on the server and during hydration, the visitor's language right after.
   const lang = useSyncExternalStore(noSubscribe, detect, () => "EN" as Lang);
-  useEffect(() => {
-    document.documentElement.lang = normLang(lang);
-  }, [lang]);
+  usePageLang(lang);
   return <Cx.Provider value={lang}>{children}</Cx.Provider>;
 }
 

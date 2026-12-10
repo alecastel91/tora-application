@@ -13,6 +13,7 @@ import {
 import { PROBLEM_MARKS, ROLE_FACES, RoleWall, ScreenStrip, Symptom } from "@/components/sections/shared/pageParts";
 import { FoundingBackdrop } from "./FoundingBackdrop";
 import { LangMenu } from "./LangMenu";
+import { usePageLang } from "@/contexts/LanguageContext";
 import {
   Eyebrow,
   Reveal,
@@ -476,6 +477,7 @@ function ChapterNav() {
 
 export function FoundingExperience({ content, lang, journey, journeyHeading }: { content: FoundingContent; lang: LangCode; journey: JourneyStep[]; journeyHeading: string }) {
   const { map, labels } = buildDrawer(content);
+  usePageLang(lang);
   return (
     <Cx.Provider value={content}>
       <LangCx.Provider value={lang}>
