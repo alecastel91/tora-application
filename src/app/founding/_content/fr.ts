@@ -64,7 +64,7 @@ export const fr: FoundingContent = {
       points: [
         "Gestion d'un roster multi-artistes",
         "Suivi des accords et des négociations",
-        "Un forfait Agent unique à tarif fixe — artistes illimités",
+        "Offre Agent à tarif fixe, avec un nombre illimité d’artistes",
         "Vue financière par artiste",
         "Bookez des dates directement en leur nom",
       ],

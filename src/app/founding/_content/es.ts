@@ -15,10 +15,10 @@ export const es: FoundingContent = {
     items: [
       {
         title: "No hay un directorio central",
-        body: "Artistas, agentes, promotores y salas no tienen una plataforma común. La mayoría de las solicitudes de contratación aún empiezan con DMs en frío y correos sin respuesta.",
+        body: "Artistas, agentes, promotores y salas no tienen una plataforma común. La mayoría de las solicitudes de booking todavía empiezan con DMs en frío y correos sin respuesta.",
       },
       {
-        title: "Contratar a nivel internacional está al alcance de muy pocos",
+        title: "Los bookings internacionales están fuera del alcance de muchos",
         body: "Traer artistas de un mercado a otro es caro, arriesgado y está mal coordinado. Construir una gira sostenible sin una red consolidada es casi imposible.",
       },
       {
@@ -27,21 +27,21 @@ export const es: FoundingContent = {
       },
       {
         title: "No hay un camino de la búsqueda al acuerdo firmado",
-        body: "Ninguna herramienta cubre el proceso de contratación completo — descubrimiento, propuesta, negociación, contrato, documentos y pago.",
+        body: "Ninguna herramienta cubre todo el proceso de booking: descubrimiento, propuesta, negociación, contrato, documentos y pago.",
       },
     ],
   },
   solution: {
     eyebrow: "La Solución",
     headingLead: "Una plataforma,",
-    headingAccent: "todas las contrataciones",
+    headingAccent: "cada booking",
     body: "TORA conecta los cuatro pilares de la industria de la música de club — Artista, Agente, Promotor y Sala — en una única red profesional. Desde el primer contacto hasta la confirmación del pago, todo sucede en una sola plataforma, sin fricciones.",
     chooseRole: "Elige tu rol",
     tapToExplore: "Toca para explorar",
     allRoles: "Todos los roles",
   },
   roles: [
-    { body: "DJs, artistas de directo y productores que buscan fechas internacionales y representación profesional." },
+    { body: "DJs, artistas de directo y productores que buscan bookings internacionales y representación profesional." },
     { body: "Agencias de talento que gestionan rosters de artistas, giras, acuerdos y oportunidades internacionales." },
     { body: "Organizadores de eventos que contratan talento, montan line-ups y gestionan alianzas con salas en todo el mundo." },
     { body: "Clubes y espacios de eventos que quieren atraer a los artistas adecuados y llenar su calendario." },
@@ -64,14 +64,14 @@ export const es: FoundingContent = {
       points: [
         "Gestión de roster multi-artista",
         "Seguimiento de acuerdos y negociaciones",
-        "Un único plan Agent de tarifa plana — artistas ilimitados",
+        "Plan Agent con tarifa fija y artistas ilimitados",
         "Visión financiera por artista",
-        "Contrata directamente en nombre de tus artistas",
+        "Cierra bookings directamente en nombre de tus artistas.",
       ],
     },
     {
       headline: ["Encuentra al artista ideal.", "Monta el line-up perfecto."],
-      body: "Busca artistas por género, ubicación y disponibilidad. Encuentra salas para tus eventos. Envía propuestas de contratación directamente — sin intermediarios, salvo que quieras uno.",
+      body: "Busca artistas por género, ubicación y disponibilidad. Encuentra salas para tus eventos. Envía ofertas de booking directamente, sin intermediarios salvo que los necesites.",
       points: [
         "Filtros de género + ubicación + disponibilidad",
         "Propuestas directas a artistas o agentes",
@@ -87,7 +87,7 @@ export const es: FoundingContent = {
         "Perfil de sala con aforo y especificaciones",
         "Calendario de fechas disponibles",
         "Aviso anticipado de artistas en gira",
-        "Recibe propuestas de contratación directas",
+        "Recibe propuestas de booking",
         "Tour Kickstart: coorganiza artistas en gira",
       ],
     },
@@ -150,16 +150,16 @@ export const es: FoundingContent = {
       offer: {
         label: "Ofrece y negocia",
         title: "Haz una oferta. Cierra las condiciones.",
-        body: "Envía una oferta de contratación con fechas, caché y condiciones, contraoferta y ajusta hasta que ambas partes estén de acuerdo — cada paso queda registrado, hasta el acuerdo firmado.",
+        body: "Envía una oferta de booking con fechas, caché y condiciones, y luego haz contrapropuestas y ajusta los detalles hasta que ambas partes estén de acuerdo: cada paso queda registrado hasta la firma del acuerdo.",
       },
       contract: {
         label: "Contrato",
         title: "Firma el contrato",
-        body: "Genera, envía y firma contratos de contratación digitalmente — una firma electrónica real, dentro de la plataforma. Sin enviar PDFs de un lado a otro por correo.",
+        body: "Genera, envía y firma contratos de booking digitalmente: una firma electrónica real, dentro de la plataforma. Sin intercambiar PDFs por correo.",
       },
       confirmed: {
         label: "Confirmado",
-        title: "Contratación confirmada.",
+        title: "Booking confirmado.",
         body: "Contrato firmado, pago confirmado — el trato está hecho. Oferta, contrato, documentos y estado del pago, todo en un solo lugar, desde el primer contacto hasta el cierre.",
       },
       travel: {
@@ -170,7 +170,7 @@ export const es: FoundingContent = {
       tour: {
         label: "Gira",
         title: "Tour Kickstart",
-        body: "Promotores y salas coorganizan al mismo artista en gira — se reparten los costes de viaje, comparten el riesgo y hacen viables contrataciones que antes eran imposibles.",
+        body: "Promotores y salas coorganizan al mismo artista en gira: comparten los gastos de viaje y los riesgos, haciendo viables bookings que antes eran imposibles.",
       },
     },
   },

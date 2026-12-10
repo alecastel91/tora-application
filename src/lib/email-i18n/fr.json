@@ -161,7 +161,7 @@
     "subject.gift": "TORA est ouvert : {{giftValue}} pour vous, dès aujourd'hui",
     "subject.noGift": "TORA est ouvert : l'application complète est à vous",
     "preheader.gift": "L'application complète est à vous, et votre cadeau ({{giftValue}}) commence aujourd'hui.",
-    "preheader.noGift": "L'application complète est à vous. Recherchez, connectez-vous et bookez avec toute l'industrie.",
+    "preheader.noGift": "L’application complète est à vous. Recherchez, créez des connexions et concluez des bookings avec toute l’industrie.",
     "heading": "{{firstName}}, l'application complète est à vous",
     "lead": "TORA est en ligne. Recherche, connexions, propositions, contrats et suivi des paiements sont activés, et tout ce que vous avez préparé sur votre profil fait désormais partie du réseau.",
     "gift.runsUntil": "Commence aujourd'hui et court jusqu'au {{endDate}}. Rien à payer, aucune carte requise.",

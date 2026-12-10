@@ -3,7 +3,7 @@
 import { createContext, useContext, useEffect, useSyncExternalStore, type ReactNode } from "react";
 import { normLang } from "@/lib/langCode";
 
-/* Labels of the public artist page in the site's 8 languages. Typed like the
+/* Labels of the public artist page in the site's 9 languages. Typed like the
    /founding content: a missing label in any language fails the build. Section
    names, play styles and "Represented by" are the app's own wording
    (tora-app translations, artistPage.* / profile.representedBy); "Apply to
@@ -14,7 +14,7 @@ import { normLang } from "@/lib/langCode";
    visitor's browser it switches to their saved site language, else their
    browser's language. */
 
-export type Lang = "EN" | "JP" | "CN" | "KR" | "ES" | "FR" | "IT" | "PT";
+export type Lang = "EN" | "JP" | "CN" | "TW" | "KR" | "ES" | "FR" | "IT" | "PT";
 
 type Labels = {
   memberSignIn: string;
@@ -115,6 +115,19 @@ const L: Record<Lang, Labels> = {
     joinLine1: "身在圈中？", joinLine2: "加入 TORA",
     play_DJ_SET: "DJ Set", play_VINYL: "仅黑胶", play_HYBRID: "混合", play_LIVE: "现场演出",
   },
+  TW: {
+    memberSignIn: "會員登入", applyToJoin: "申請加入", book: "邀約",
+    copyLink: "複製連結", copied: "已複製", copyPrompt: "複製此連結",
+    share: "分享", shareTitle: "分享此頁面", shareSub: (name) => `將 ${name} 的頁面分享給主辦方、朋友，或分享到你的限時動態`, shareText: (name) => `${name} · TORA`, igStory: "Instagram 限時動態", igPost: "Instagram 貼文", imageSaved: "圖片已儲存，連結已複製。發布後新增連結貼紙並貼上連結", linkReady: "連結已複製。在 Instagram 中新增連結貼紙並貼上", imageFailed: "無法生成圖片，請稍後重試", email: "電子郵件", more: "更多", format: "演出形式", labelName: "廠牌",
+    artist: "藝人", verified: "已通過 TORA 認證", bio: "簡介", fullBio: "完整簡介", readFullBio: "閱讀完整簡介", close: "關閉", showMore: "顯示更多", showLess: "收起", representedBy: "經紀方",
+    agent: "經紀人", promoter: "主辦方", venue: "場地", connect: "建立聯絡", roster: "旗下藝人", photos: "照片", pastEvents: "往期活動", capacity: (n) => `容納人數：${n.toLocaleString("zh-TW")} 人`, rooms: (n) => `${n} 個廳`, agencyArtists: (n) => `${n} 位藝人`,
+    sets: "Set", mixes: (n) => `${n} 個混音作品`, releases: "發行作品", highlights: "亮點",
+    videos: "影片", play: "播放", closePlayer: "關閉播放器", pressPhotos: "媒體照片",
+    photoBy: (name) => `攝影：${name}`, pressKit: "媒體資料包", download: "下載",
+    identityChecked: "每個 TORA 主頁在公開前都經過身份驗證。",
+    joinLine1: "身在圈中？", joinLine2: "加入 TORA",
+    play_DJ_SET: "DJ Set", play_VINYL: "僅黑膠", play_HYBRID: "混合", play_LIVE: "現場演出",
+  },
   KR: {
     memberSignIn: "회원 로그인", applyToJoin: "가입 신청", book: "부킹하기",
     copyLink: "링크 복사", copied: "복사됨", copyPrompt: "이 링크를 복사하세요",
@@ -172,7 +185,7 @@ const L: Record<Lang, Labels> = {
     copyLink: "Copiar link", copied: "Copiado", copyPrompt: "Copie este link",
     share: "Compartilhar", shareTitle: "Compartilhe esta página", shareSub: (name) => `Envie a página de ${name} para um promoter, um amigo ou nos seus stories`, shareText: (name) => `${name} na TORA`, igStory: "Story do Instagram", igPost: "Post do Instagram", imageSaved: "Imagem salva e link copiado. Publique, adicione um sticker de link e cole o link", linkReady: "Link copiado. No Instagram, adicione um sticker de link e cole", imageFailed: "Não foi possível criar a imagem. Tente de novo em instantes", email: "E-mail", more: "Mais", format: "Formato", labelName: "Selo",
     artist: "Artista", verified: "Verificado na TORA", bio: "Bio", fullBio: "Bio completa", readFullBio: "Ler bio completa", close: "Fechar", showMore: "Ver mais", showLess: "Ver menos", representedBy: "Representado por",
-    agent: "Agente", promoter: "Promoter", venue: "Casa", connect: "Conectar", roster: "Roster", photos: "Fotos", pastEvents: "Eventos anteriores", capacity: (n) => `Capacidade de ${n.toLocaleString("pt-BR")}`, rooms: (n) => `${n} ${n === 1 ? "pista" : "pistas"}`, agencyArtists: (n) => `${n} ${n === 1 ? "artista" : "artistas"}`,
+    agent: "Agente", promoter: "Promoter", venue: "Casa", connect: "Conectar", roster: "Roster", photos: "Fotos", pastEvents: "Eventos anteriores", capacity: (n) => `Capacidade de ${n.toLocaleString("pt-BR")}`, rooms: (n) => `${n} ${n === 1 ? "sala" : "salas"}`, agencyArtists: (n) => `${n} ${n === 1 ? "artista" : "artistas"}`,
     sets: "Sets", mixes: (n) => `${n} ${n === 1 ? "mix" : "mixes"}`, releases: "Lançamentos", highlights: "Destaques",
     videos: "Vídeos", play: "Reproduzir", closePlayer: "Fechar player", pressPhotos: "Fotos de imprensa",
     photoBy: (name) => `Foto: ${name}`, pressKit: "Press kit", download: "Baixar",
@@ -183,7 +196,7 @@ const L: Record<Lang, Labels> = {
 };
 
 const LANGS = Object.keys(L) as Lang[];
-// Browser language → site code (the site's codes, not ISO: JP/CN/KR).
+// Browser language → site code (the site's codes, not ISO: JP/CN/TW/KR).
 const FROM_BROWSER: Record<string, Lang> = { en: "EN", ja: "JP", zh: "CN", ko: "KR", es: "ES", fr: "FR", it: "IT", pt: "PT" };
 // The apply form's ?lang= takes lower-case site codes (see /founding CTAs).
 export const applyLang = (lang: Lang) => lang.toLowerCase();
@@ -198,7 +211,8 @@ function detect(): Lang {
     /* storage blocked: fall through to the browser language */
   }
   for (const l of navigator.languages || [navigator.language]) {
-    const code = FROM_BROWSER[String(l).slice(0, 2).toLowerCase()];
+    // zh-TW / zh-HK / zh-Hant read Traditional; any other zh is Simplified.
+    const code = normLang(l) === "zh-Hant" ? "TW" : FROM_BROWSER[String(l).slice(0, 2).toLowerCase()];
     if (code) return code;
   }
   return "EN";

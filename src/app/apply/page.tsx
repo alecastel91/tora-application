@@ -4,7 +4,7 @@ import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useLanguage, type LanguageCode } from "@/contexts/LanguageContext";
 
-const LANG_CODES = ["EN", "ES", "FR", "IT", "PT", "JP", "CN", "KR"] as const;
+const LANG_CODES = ["EN", "ES", "FR", "IT", "PT", "JP", "CN", "TW", "KR"] as const;
 import { AnimatePresence, motion } from "framer-motion";
 import { IntroSplash } from "@/components/sections/infrared/IntroSplash";
 import { ApplicationForm } from "@/components/sections/infrared/ApplicationForm";

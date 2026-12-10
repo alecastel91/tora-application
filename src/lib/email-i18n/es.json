@@ -22,7 +22,7 @@
     "pill.welcome": "Bienvenida",
     "pill.premium": "Premium",
     "pill.invitation": "Invitación",
-    "pill.bookingCompleted": "Contratación completada",
+    "pill.bookingCompleted": "Booking completado",
     "pill.foundingMember": "Founding Member",
     "pill.launchMember": "Launch Member",
     "pill.influencerMember": "Influencer Member",
@@ -131,7 +131,7 @@
     "step2.body": "Pon el enlace en la bio de tu Instagram y envíalo a promotores, agentes y salas. Funciona para cualquiera, incluso sin cuenta en TORA.",
     "step3.title": "Mantenla al día",
     "step3.body": "Las nuevas fotos, lanzamientos y fechas aparecen en la página en cuanto los añades a tu perfil.",
-    "note": "El día del lanzamiento se activan también las ofertas, las conexiones y las contrataciones, y tu sello de verificación ya estará en su sitio.",
+    "note": "El día del lanzamiento se activan también las ofertas, las conexiones y los bookings, y tu insignia de verificación ya estará lista.",
     "footReason": "Recibes este correo porque tu perfil de TORA ha sido verificado."
   },
   "verifiedAfterLaunch": {
@@ -161,7 +161,7 @@
     "subject.gift": "TORA ya está abierto: tus {{giftValue}} empiezan hoy",
     "subject.noGift": "TORA ya está abierto: la app completa es tuya",
     "preheader.gift": "La app completa es tuya, y tus {{giftValue}} empiezan hoy.",
-    "preheader.noGift": "La app completa es tuya. Busca, conecta y contrata con toda la industria.",
+    "preheader.noGift": "La app completa ya es tuya. Busca, conecta y cierra bookings con toda la industria.",
     "heading": "{{firstName}}, la app completa es tuya",
     "lead": "TORA ya está aquí. La búsqueda, las conexiones, las ofertas, los contratos y el seguimiento de pagos están activados, y todo lo que preparaste en tu perfil ya forma parte de la red.",
     "gift.runsUntil": "Empieza hoy y dura hasta el {{endDate}}. No tienes que pagar nada ni añadir ninguna tarjeta.",
@@ -222,13 +222,13 @@
     "note": "Puedes gestionar o cancelar tu suscripción cuando quieras desde Ajustes en la app."
   },
   "bookingCompleted": {
-    "subject": "Contratación completada: {{eventName}}",
+    "subject": "Booking completado: {{eventName}}",
     "preheader": "Todo está saldado y el acuerdo se ha completado.",
     "heading": "{{eventName}} el {{date}}",
-    "lead": "Ambas partes han confirmado el pago completo de la contratación. Todo está saldado y el acuerdo ya se ha completado.",
+    "lead": "Ambas partes han confirmado el pago completo del booking. Todo está saldado y el acuerdo ya se ha completado.",
     "box.totalPaid": "Total pagado",
     "box.parties": "Partes: {{partyNames}}",
-    "footReason": "Recibes este correo porque eres una de las partes de esta contratación."
+    "footReason": "Recibes este correo porque eres una de las partes de este booking."
   },
   "contractSigned": {
     "subject": "Contrato firmado por todas las partes: {{documentTitle}}",
@@ -245,7 +245,7 @@
     "subject": "Factura {{number}} — {{eventName}}",
     "heading": "{{issuerName}} te ha enviado una factura",
     "body1": "Adjuntamos la factura {{number}} de {{eventName}}. Se ha emitido a través de TORA; los datos de pago figuran en la propia factura.",
-    "body2": "Cuando hayas pagado, marca el pago en la contratación en TORA para que ambas partes lo vean.",
+    "body2": "Cuando hayas pagado, marca el pago en el booking de TORA para que ambas partes puedan verlo.",
     "note": "Las preguntas sobre el importe deben dirigirse al emisor, no a TORA."
   },
   "passwordReset": {

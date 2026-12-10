@@ -64,7 +64,7 @@ export const pt: FoundingContent = {
       points: [
         "Gestão de roster com vários artistas",
         "Acompanhamento de acordos e negociações",
-        "Um plano Agent único com preço fixo — artistas ilimitados",
+        "Plano Agent com preço fixo e artistas ilimitados",
         "Visão financeira por artista",
         "Feche bookings diretamente em nome dos seus artistas",
       ],

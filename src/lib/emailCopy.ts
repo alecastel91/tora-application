@@ -7,6 +7,7 @@
 import en from './email-i18n/en.json';
 import ja from './email-i18n/ja.json';
 import zh from './email-i18n/zh.json';
+import zhHant from './email-i18n/zh-Hant.json';
 import ko from './email-i18n/ko.json';
 import es from './email-i18n/es.json';
 import fr from './email-i18n/fr.json';
@@ -17,8 +18,8 @@ import { normLang, type EmailLang } from './langCode';
 export { normLang, type EmailLang };
 
 type Catalog = Record<string, Record<string, string | string[]>>;
-const CATALOG: Record<EmailLang, Catalog> = { en, ja, zh, ko, es, fr, it, pt } as Record<EmailLang, Catalog>;
-const LOCALE: Record<EmailLang, string> = { en: 'en-GB', ja: 'ja-JP', zh: 'zh-CN', ko: 'ko-KR', es: 'es-ES', fr: 'fr-FR', it: 'it-IT', pt: 'pt-BR' };
+const CATALOG: Record<EmailLang, Catalog> = { en, ja, zh, 'zh-Hant': zhHant, ko, es, fr, it, pt } as Record<EmailLang, Catalog>;
+const LOCALE: Record<EmailLang, string> = { en: 'en-GB', ja: 'ja-JP', zh: 'zh-CN', 'zh-Hant': 'zh-TW', ko: 'ko-KR', es: 'es-ES', fr: 'fr-FR', it: 'it-IT', pt: 'pt-BR' };
 const NAME_VARS = ['firstName', 'name'];
 
 function fill(str: string, vars: Record<string, string | number | undefined | null>) {

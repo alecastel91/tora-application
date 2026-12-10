@@ -16,7 +16,8 @@ const LANGUAGES = [
     { code: 'IT' as const, label: 'IT' },
     { code: 'PT' as const, label: 'PT' },
     { code: 'JP' as const, label: '日本語' },
-    { code: 'CN' as const, label: '中文' },
+    { code: 'CN' as const, label: '简体中文' },
+    { code: 'TW' as const, label: '繁體中文' },
     { code: 'KR' as const, label: '한국어' },
 ];
 

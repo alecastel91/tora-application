@@ -6,6 +6,7 @@ import { it } from "./it";
 import { pt } from "./pt";
 import { jp } from "./jp";
 import { cn } from "./cn";
+import { tw } from "./tw";
 import { kr } from "./kr";
 
 export const CONTENT: Record<LangCode, FoundingContent> = {
@@ -16,6 +17,7 @@ export const CONTENT: Record<LangCode, FoundingContent> = {
   pt,
   jp,
   cn,
+  tw,
   kr,
 };
 

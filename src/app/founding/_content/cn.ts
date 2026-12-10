@@ -3,7 +3,7 @@ import type { FoundingContent } from "./types";
 export const cn: FoundingContent = {
   hero: {
     eyebrow: "创始会员 · 申请开放中",
-    title: "俱乐部音乐产业，汇聚一处",
+    title: "电子音乐产业，汇聚一处",
     subline: "艺人、经纪人、主办方与场地，汇聚在同一个专业网络。",
     ctaPrimary: "成为创始会员",
     ctaSecondary: "了解运作方式",
@@ -11,7 +11,7 @@ export const cn: FoundingContent = {
   },
   problem: {
     eyebrow: "痛点所在",
-    heading: "俱乐部音乐产业仍在依赖过时的流程与工具",
+    heading: "电子音乐产业仍在使用过时的流程与工具",
     items: [
       {
         title: "没有统一的名录",
@@ -35,7 +35,7 @@ export const cn: FoundingContent = {
     eyebrow: "解决之道",
     headingLead: "一个平台，",
     headingAccent: "承载每一场演出",
-    body: "TORA 将俱乐部音乐产业的四大支柱——艺人、经纪人、主办方与场地——汇入同一个专业网络。从初次接洽到最终付款确认，全程在同一个平台上无缝完成。",
+    body: "TORA 将电子音乐产业的四大支柱——艺人、经纪人、主办方与场地——汇聚到同一个专业网络中。从初次接洽到最终付款确认，所有流程都能在同一个平台上无缝完成。",
     chooseRole: "选择你的角色",
     tapToExplore: "点击探索",
     allRoles: "全部角色",
@@ -64,7 +64,7 @@ export const cn: FoundingContent = {
       points: [
         "多艺人阵容管理",
         "交易与谈判追踪",
-        "统一价格的经纪人套餐：艺人数量不限",
+        "固定费率的 Agent 方案：旗下艺人数量不限",
         "按艺人分列的财务概览",
         "直接代其接洽演出",
       ],

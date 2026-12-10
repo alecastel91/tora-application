@@ -4,7 +4,8 @@ import { useState, useRef, useEffect } from 'react';
 import { useLanguage } from '@/contexts/LanguageContext';
 
 const LANGUAGES = [
-  { code: 'CN' as const, name: 'Chinese', nativeName: '中文' },
+  { code: 'CN' as const, name: 'Chinese (Simplified)', nativeName: '简体中文' },
+  { code: 'TW' as const, name: 'Chinese (Traditional)', nativeName: '繁體中文' },
   { code: 'EN' as const, name: 'English', nativeName: 'English' },
   { code: 'ES' as const, name: 'Spanish', nativeName: 'Español' },
   { code: 'FR' as const, name: 'French', nativeName: 'Français' },

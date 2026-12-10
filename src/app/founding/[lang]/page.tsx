@@ -11,6 +11,7 @@ import IT from "@/translations/IT.json";
 import PT from "@/translations/PT.json";
 import JP from "@/translations/JP.json";
 import CN from "@/translations/CN.json";
+import TW from "@/translations/TW.json";
 import KR from "@/translations/KR.json";
 
 /**
@@ -24,7 +25,7 @@ import KR from "@/translations/KR.json";
 // the build here the way a missing _content key does, not render an empty heading
 // in eight languages.
 const CATALOGUE: Record<LangCode, typeof EN> = {
-  en: EN, es: ES, fr: FR, it: IT, pt: PT, jp: JP, cn: CN, kr: KR,
+  en: EN, es: ES, fr: FR, it: IT, pt: PT, jp: JP, cn: CN, tw: TW, kr: KR,
 };
 
 const JOURNEY_KEYS = [

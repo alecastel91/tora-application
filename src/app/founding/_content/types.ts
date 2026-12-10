@@ -6,7 +6,7 @@
  * "TORA", "Tour Kickstart", "Where music meets") intentionally stay in English.
  */
 
-export type LangCode = "en" | "es" | "fr" | "it" | "pt" | "jp" | "cn" | "kr";
+export type LangCode = "en" | "es" | "fr" | "it" | "pt" | "jp" | "cn" | "tw" | "kr";
 
 export const LANGS: { code: LangCode; native: string }[] = [
   { code: "en", native: "English" },
@@ -15,7 +15,8 @@ export const LANGS: { code: LangCode; native: string }[] = [
   { code: "it", native: "Italiano" },
   { code: "pt", native: "Português" },
   { code: "jp", native: "日本語" },
-  { code: "cn", native: "中文" },
+  { code: "cn", native: "简体中文" },
+  { code: "tw", native: "繁體中文" },
   { code: "kr", native: "한국어" },
 ];
 
