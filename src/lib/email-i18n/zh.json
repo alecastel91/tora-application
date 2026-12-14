@@ -272,6 +272,7 @@
     "lead": "{{firstName}}，你好。到期后，你的账户将转为免费方案：仅限本国搜索，点赞和连接请求数量有限。在到期前升级，即可保留全球触达、日历匹配和无限人脉拓展。",
     "button": "升级至 Premium",
     "note": "不会自动扣费。只有在你选择订阅时，才会使用你的银行卡。",
+    "webPrice": "在网页上升级 Premium 比在手机应用中更便宜，因为应用内价格包含 App Store 或 Google Play 的佣金。",
     "footReason": "你收到这封邮件，是因为你的免费 Premium 即将到期。"
   },
   "trialEnding": {

@@ -367,6 +367,7 @@
     "lead": "Hi {{firstName}}, after that your account moves to the free plan: country-only search, limited likes and connection requests. Keep global reach, calendar matching and unlimited networking by upgrading before it ends.",
     "button": "Upgrade to Premium",
     "note": "Nothing is charged automatically. Your card is only used if you choose to subscribe.",
+    "webPrice": "Upgrading on the web costs less than in the mobile app, where the price includes the App Store or Google Play commission.",
     "footReason": "You are receiving this because your complimentary Premium is ending."
   },
   "trialEnding": {

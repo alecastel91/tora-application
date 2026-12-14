@@ -272,6 +272,7 @@
     "lead": "{{firstName}}，你好。到期後，你的帳戶將轉為免費方案：只能搜尋你所在的國家，且按讚和聯絡請求都有額度限制。請在到期前升級，以保留全球搜尋、行事曆配對和無限建立人脈的功能。",
     "button": "升級至 Premium",
     "note": "不會自動扣款。只有在你主動選擇訂閱時，才會使用你的信用卡。",
+    "webPrice": "在網頁上升級 Premium 比在手機 App 中更便宜，因為 App 內的價格包含 App Store 或 Google Play 的抽成。",
     "footReason": "你收到這封電子郵件，是因為你的免費 Premium 即將到期。"
   },
   "trialEnding": {

@@ -272,6 +272,7 @@
     "lead": "Bonjour {{firstName}}, votre compte passera ensuite à l'offre gratuite : recherche limitée à votre pays, likes et demandes de connexion limités. Conservez la portée mondiale, le matching par calendrier et un networking illimité en passant à Premium avant la fin.",
     "button": "Passer à Premium",
     "note": "Rien n'est prélevé automatiquement. Votre carte n'est utilisée que si vous choisissez de vous abonner.",
+    "webPrice": "Passer à Premium sur le web coûte moins cher que dans l'app mobile, dont le prix inclut la commission de l'App Store ou de Google Play.",
     "footReason": "Vous recevez cet e-mail car votre Premium offert arrive à son terme."
   },
   "trialEnding": {

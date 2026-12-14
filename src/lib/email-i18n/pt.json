@@ -272,6 +272,7 @@
     "lead": "Olá, {{firstName}}, depois disso sua conta passa para o plano gratuito: busca só no seu país, likes e solicitações de conexão limitados. Mantenha o alcance global, o matching por agenda e o networking ilimitado assinando antes que ele termine.",
     "button": "Assine o Premium",
     "note": "Nada é cobrado automaticamente. Seu cartão só é usado se você decidir assinar.",
+    "webPrice": "Assinar o Premium pela web custa menos do que no app para celular, onde o preço inclui a comissão da App Store ou do Google Play.",
     "footReason": "Você está recebendo este email porque seu Premium gratuito está terminando."
   },
   "trialEnding": {

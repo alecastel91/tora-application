@@ -272,6 +272,7 @@
     "lead": "Ciao {{firstName}}, dopo quella data il tuo account passa al piano gratuito: ricerca limitata al tuo paese, like e richieste di connessione limitati. Mantieni la portata globale, il matching basato sul calendario e il networking illimitato passando a Premium prima della scadenza.",
     "button": "Passa a Premium",
     "note": "Non viene addebitato nulla in automatico. La tua carta viene usata solo se scegli di abbonarti.",
+    "webPrice": "Passare a Premium dal web costa meno che nell'app mobile, dove il prezzo include la commissione dell'App Store o di Google Play.",
     "footReason": "Ricevi questa email perché il tuo Premium gratuito sta per scadere."
   },
   "trialEnding": {

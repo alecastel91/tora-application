@@ -272,6 +272,7 @@
     "lead": "Hola, {{firstName}}: después, tu cuenta pasará al plan gratuito, con búsqueda limitada a tu país y un número limitado de «Me gusta» y solicitudes de conexión. Conserva el alcance global, el cruce de calendarios y el networking ilimitado pasándote a Premium antes de que termine.",
     "button": "Pásate a Premium",
     "note": "No se cobra nada automáticamente. Tu tarjeta solo se usa si decides suscribirte.",
+    "webPrice": "Pasarte a Premium desde la web cuesta menos que en la app móvil, donde el precio incluye la comisión de la App Store o de Google Play.",
     "footReason": "Recibes este correo porque tu Premium gratuito está a punto de terminar."
   },
   "trialEnding": {
