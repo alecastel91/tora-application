@@ -85,6 +85,7 @@
     "step1.body": "Photos, bio, genres and links. About 5 minutes.",
     "step2.title": "Verify it",
     "step2.body": "Send your code to @tora.verify on Instagram. Verified profiles can publish a page.",
+    "step2.bodyAgent": "Confirm your agency email, the address on your agency website's domain. Verified profiles can publish a page.",
     "step3.title": "Share your page",
     "step3.body": "Your page lives at torahub.io/@yourname. Put it in your Instagram bio.",
     "note": "Search, offers, contracts and payment tracking switch on for everyone at launch. We'll email you that day.",
@@ -127,6 +128,7 @@
     "step1.body": "Photos, bio, genres, links and your music. It is what promoters, agents and venues see first, so take five minutes over it.",
     "step2.title": "Verify it",
     "step2.body": "Send your code to @tora.verify on Instagram. The verified seal shows that your profile has been verified.",
+    "step2.bodyAgent": "Confirm your agency email, the address on your agency website's domain. The verified seal shows that your profile has been verified.",
     "step3.title": "Publish your public page",
     "step3.body": "Once verified, publish torahub.io/@yourname and put it in your Instagram bio. It works now, before launch.",
     "note": "On launch day search, connections, offers, contracts and payment tracking switch on for everyone, and we will email you that morning. Members who arrive with a complete, verified profile are the ones people find first."

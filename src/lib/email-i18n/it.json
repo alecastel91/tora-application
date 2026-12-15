@@ -70,6 +70,7 @@
     "step1.body": "Foto, bio, generi e link. Circa 5 minuti.",
     "step2.title": "Verificalo",
     "step2.body": "Invia il tuo codice a @tora.verify su Instagram. I profili verificati possono pubblicare una pagina.",
+    "step2.bodyAgent": "Conferma l'email della tua agenzia, quella sul dominio del suo sito. I profili verificati possono pubblicare una pagina.",
     "step3.title": "Condividi la tua pagina",
     "step3.body": "La tua pagina è su torahub.io/@yourname. Mettila nella bio di Instagram.",
     "note": "Ricerca, offerte, contratti e monitoraggio dei pagamenti si attivano per tutti al lancio. Ti scriveremo quel giorno.",
@@ -102,6 +103,7 @@
     "step1.body": "Foto, bio, generi, link e la tua musica. È la prima cosa che vedono promoter, agenti e venue, quindi dedicaci cinque minuti.",
     "step2.title": "Verificalo",
     "step2.body": "Invia il tuo codice a @tora.verify su Instagram. Il badge di verifica indica che il profilo è stato verificato.",
+    "step2.bodyAgent": "Conferma l'email della tua agenzia, quella sul dominio del suo sito. Il badge di verifica indica che il profilo è stato verificato.",
     "step3.title": "Pubblica la tua pagina pubblica",
     "step3.body": "Una volta verificato, pubblica torahub.io/@yourname e mettila nella bio di Instagram. Funziona già adesso, prima del lancio.",
     "note": "Il giorno del lancio ricerca, connessioni, offerte, contratti e monitoraggio dei pagamenti si attivano per tutti, e ti scriveremo quella mattina. I membri che arrivano con un profilo completo e verificato sono quelli che le persone trovano per primi."
