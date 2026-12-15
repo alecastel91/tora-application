@@ -13,7 +13,8 @@ const SUPPORT = '<a href="mailto:support@torahub.io" style="color:#9A9AA8;">supp
 const IG = '<a href="https://instagram.com/tora.hub" style="color:#9A9AA8;">@tora.hub</a>';
 // Catalog notes name the address and handle in plain text; the html links them.
 const linkify = (s: string) => esc(s).replace('support@torahub.io', SUPPORT).replace('@tora.hub', IG);
-const stepsOf = (t: T, group: string) => steps([1, 2, 3].map((i) => [t(`${group}.step${i}.title`), esc(t(`${group}.step${i}.body`))] as [string, string]));
+// `agent`: agents verify by agency email, not Instagram — step 2 reads `step2.bodyAgent`.
+const stepsOf = (t: T, group: string, agent = false) => steps([1, 2, 3].map((i) => [t(`${group}.step${i}.title`), esc(t(`${group}.step${i}.body${agent && i === 2 ? 'Agent' : ''}`))] as [string, string]));
 const roleKey = (role: string) => String(role || '').toUpperCase();
 // Role word for "your new {{role}} profile": the glossary's role name, from the catalog.
 const roleWord = (t: T, role: string) => (['ARTIST', 'AGENT', 'PROMOTER', 'VENUE'].includes(roleKey(role)) ? t(`_shared.role.${roleKey(role)}`) : String(role || ''));
@@ -64,7 +65,7 @@ export function buildProfileOnlyInvitation(input: { firstName: string; role: str
     lead: t('invitationProfileOnly.lead'),
     hero: valueBox(t('_shared.box.invitationCode'), input.couponCode, esc(t('_shared.box.signupAtWithEmail', { appHost: host })), 'center')
       + gap(24) + button(t('invitationProfileOnly.button'), `${appUrl()}/?code=${encodeURIComponent(input.couponCode)}`, 'center'),
-    body: stepsOf(t, 'invitationProfileOnly')
+    body: stepsOf(t, 'invitationProfileOnly', roleKey(input.role) === 'AGENT')
       + note(esc(`${t('invitationProfileOnly.note')}${giftNote ? ` ${t(`invitationProfileOnly.${giftNote}`)}` : ''}`)),
     footReason: t('_shared.footReason.accepted'),
   }));

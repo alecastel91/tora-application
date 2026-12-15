@@ -95,14 +95,17 @@ export interface Application {
  * A false negative is survivable (the row is flagged, the admin looks closer);
  * presenting a forged row as genuine is not.
  */
+// Applicants type emails with stray spaces and capitals; compare them the way login does.
+const normEmail = (e?: string | null) => (e || "").trim().toLowerCase();
+
 function addProfileAccountMatches(app: Application, all: Application[]): boolean {
     if (!app.existing_user_id) return false;
-    const email = (app.email || "").trim().toLowerCase();
+    const email = normEmail(app.email);
     if (!email) return false;
     return all.some(
         (other) =>
             other.id !== app.id &&
-            (other.email || "").trim().toLowerCase() === email &&
+            normEmail(other.email) === email &&
             (other.status === "INVITED" || other.status === "SIGNED_UP")
     );
 }
@@ -411,7 +414,7 @@ export default function AdminDashboard() {
             let hasAccount = !!application.existing_user_id;
             if (!application.existing_user_id) {
                 const existing = applications.find(
-                    (a) => a.email === application.email
+                    (a) => normEmail(a.email) === normEmail(application.email)
                         && a.id !== application.id
                         && (a.status === 'INVITED' || a.status === 'SIGNED_UP')
                 );

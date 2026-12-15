@@ -27,7 +27,7 @@ async function send(email: string, built: BuiltEmail, label: string, extraHeader
     const { data, error } = await resend.emails.send({
       from: 'TORA <invitation@mail.torahub.io>',
       replyTo: 'support@torahub.io',
-      to: [email],
+      to: [email.trim()],
       subject: built.subject,
       html: built.html,
       text: built.text,

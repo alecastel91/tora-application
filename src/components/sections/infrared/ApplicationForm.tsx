@@ -174,6 +174,21 @@ const countryCodes = [
 ];
 
 // Genres data (matching main TORA app)
+// Common provider typos (a real applicant bounced on "@gmail.con"): the form
+// offers the fix with one tap, it never changes the address silently.
+const DOMAIN_TYPOS: Record<string, string> = {
+    'gmail.con': 'gmail.com', 'gmial.com': 'gmail.com', 'gmail.co': 'gmail.com', 'gmai.com': 'gmail.com', 'gamil.com': 'gmail.com',
+    'hotmail.con': 'hotmail.com', 'yahoo.con': 'yahoo.com', 'icloud.con': 'icloud.com', 'outlook.con': 'outlook.com',
+};
+const suggestEmailFix = (email: string): string | null => {
+    const at = email.lastIndexOf('@');
+    const fix = at > 0 ? DOMAIN_TYPOS[email.slice(at + 1)] : undefined;
+    return fix ? `${email.slice(0, at + 1)}${fix}` : null;
+};
+
+// Both email fields: no auto-capitals or autocorrect on phones.
+const emailInputProps = { inputMode: 'email', autoCapitalize: 'none', autoCorrect: 'off', spellCheck: false } as const;
+
 const genresList = [
     "Afro House",
     "Afrobeat",
@@ -390,6 +405,11 @@ export function ApplicationForm({ onSubmit, onStepChange }: ApplicationFormProps
         return emailRegex.test(email);
     };
 
+    // iOS adds a trailing space and capitals; login ignores case, so the address
+    // is checked, stored and emailed trimmed and lowercase.
+    const cleanEmail = email.trim().toLowerCase();
+    const emailFix = suggestEmailFix(cleanEmail);
+
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
         console.log("Form submitted!");
@@ -456,7 +476,7 @@ export function ApplicationForm({ onSubmit, onStepChange }: ApplicationFormProps
                             first_name: firstName,
                             last_name: lastName,
                             profile_name: profileName,
-                            email,
+                            email: cleanEmail,
                             zone,
                             country,
                             city,
@@ -530,7 +550,7 @@ export function ApplicationForm({ onSubmit, onStepChange }: ApplicationFormProps
                             headers: { 'Content-Type': 'application/json' },
                             body: JSON.stringify({
                                 firstName,
-                                email,
+                                email: cleanEmail,
                                 role,
                                 language: normLang(language),
                             }),
@@ -893,11 +913,11 @@ export function ApplicationForm({ onSubmit, onStepChange }: ApplicationFormProps
                                 <form onSubmit={async (e) => {
                                     e.preventDefault();
                                     if (stepSubmitting) return;
-                                    if (!email.trim() || !validateEmail(email.trim())) {
+                                    if (!cleanEmail || !validateEmail(cleanEmail)) {
                                         setError(t('email_validation_error'));
                                         return;
                                     }
-                                    if (email.trim() !== confirmEmail.trim()) {
+                                    if (cleanEmail !== confirmEmail.trim().toLowerCase()) {
                                         setError(t('email_mismatch_error'));
                                         return;
                                     }
@@ -909,18 +929,16 @@ export function ApplicationForm({ onSubmit, onStepChange }: ApplicationFormProps
                                         // Supabase read so the apply form can't be used
                                         // to scrape waitlist PII via the public anon key.
                                         const checkRes = await fetch(
-                                            `/api/public/waitlist/check?email=${encodeURIComponent(email.trim())}&env=${envMode}`,
+                                            `/api/public/waitlist/check?email=${encodeURIComponent(cleanEmail)}&env=${envMode}`,
                                             { cache: 'no-store' }
                                         );
                                         const checkData = await checkRes.json();
                                         if (checkRes.ok && checkData.exists) {
                                             if (checkData.allowReapply) {
-                                                const proceed = window.confirm(
-                                                    "An account already exists with this email. If your application is accepted, this new profile will be added to your existing account.\n\nDo you want to continue?"
-                                                );
+                                                const proceed = window.confirm(t('email_account_exists_confirm'));
                                                 if (!proceed) { setStepSubmitting(false); return; }
                                             } else {
-                                                setError("You've already applied with this email. Check your inbox (and spam folder) for updates.");
+                                                setError(t('email_already_applied'));
                                                 setStepSubmitting(false);
                                                 return;
                                             }
@@ -948,6 +966,7 @@ export function ApplicationForm({ onSubmit, onStepChange }: ApplicationFormProps
                                             type="text"
                                             placeholder={t('email_address')}
                                             required
+                                            {...emailInputProps}
                                             value={email}
                                             onChange={(e) => {
                                                 setEmail(e.target.value);
@@ -955,11 +974,25 @@ export function ApplicationForm({ onSubmit, onStepChange }: ApplicationFormProps
                                             }}
                                             className="text-center text-sm md:text-base py-5 font-tech"
                                         />
+                                        {emailFix && (
+                                            <button
+                                                type="button"
+                                                onClick={() => {
+                                                    // Fix the confirmation too when it repeats the same typo.
+                                                    if (confirmEmail.trim().toLowerCase() === cleanEmail) setConfirmEmail(emailFix);
+                                                    setEmail(emailFix);
+                                                }}
+                                                className="text-xs md:text-sm text-white/70 underline underline-offset-4 font-tech"
+                                            >
+                                                {t('email_typo_hint').replace('{email}', emailFix)}
+                                            </button>
+                                        )}
                                         <InfraredInput
                                             label=""
                                             type="text"
                                             placeholder={t('confirm_email_address')}
                                             required
+                                            {...emailInputProps}
                                             value={confirmEmail}
                                             onChange={(e) => {
                                                 setConfirmEmail(e.target.value);
