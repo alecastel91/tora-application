@@ -102,9 +102,10 @@ export async function GET(req: Request, { params }: { params: Promise<{ slug: st
   const where = [p.city, p.country].filter(Boolean).join(", ");
   const link = `torahub.io/@${p.slug}`;
   const len = p.name.length;
-  // Story: the link sits in a dashed box sized for the member's Link sticker; it
-  // never wraps, so long slugs (up to 30 characters) step the type down instead.
-  const storyLinkSize = link.length <= 26 ? 40 : link.length <= 32 ? 36 : link.length <= 37 ? 32 : 28;
+  // Story and post: the link sits in a dashed box, the spot for the Instagram Link
+  // sticker the member adds by hand. It never wraps: long slugs (up to 30
+  // characters) step the type down instead. The post card is 85% of the story's.
+  const linkSize = Math.round((link.length <= 26 ? 40 : link.length <= 32 ? 36 : link.length <= 37 ? 32 : 28) * (story ? 1 : 0.85));
   const nameSize = og ? (len <= 12 ? 76 : len <= 18 ? 62 : 50) : len <= 10 ? (story ? 132 : 112) : len <= 16 ? (story ? 108 : 92) : (story ? 84 : 72);
 
   const [photo, bold, medium, cjk, handle] = await Promise.all([
@@ -154,16 +155,16 @@ export async function GET(req: Request, { params }: { params: Promise<{ slug: st
       )}
       <div style={{ display: "flex", flexDirection: "column", marginTop: (story ? 64 : 34) * s }}>
         <div style={{ display: "flex", fontFamily: "Display", fontWeight: 700, fontSize: (story ? 46 : 38) * s, letterSpacing: 1 }}>{hook}</div>
-        {story ? (
-          // Outlined target for the Link sticker Instagram makes the member add by hand.
-          <div style={{ display: "flex", alignItems: "center", alignSelf: "flex-start", marginTop: 20, border: "4px dashed #FF3366", borderRadius: 22, padding: "22px 34px", fontSize: storyLinkSize, fontWeight: 500, color: "#fff", whiteSpace: "nowrap" }}>
-            <svg width={40} height={40} viewBox="0 0 24 24" style={{ marginRight: 18, flexShrink: 0 }}>
+        {!og ? (
+          <div style={{ display: "flex", alignItems: "center", alignSelf: "flex-start", marginTop: 20, border: "4px dashed #FF3366", borderRadius: 22, padding: story ? "22px 34px" : "18px 30px", fontSize: linkSize, fontWeight: 500, color: "#fff", whiteSpace: "nowrap" }}>
+            <svg width={story ? 40 : 34} height={story ? 40 : 34} viewBox="0 0 24 24" style={{ marginRight: story ? 18 : 16, flexShrink: 0 }}>
               <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" fill="none" stroke="#FF3366" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
               <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" fill="none" stroke="#FF3366" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
             {link}
           </div>
         ) : (
+          // Link previews (WhatsApp, X…) are not Instagram: the filled pill stays.
           <div style={{ display: "flex", alignSelf: "flex-start", marginTop: 20 * s, background: "#FF3366", borderRadius: 18 * s, padding: `${18 * s}px ${30 * s}px`, fontSize: 34 * s, fontWeight: 500, color: "#fff" }}>{link}</div>
         )}
       </div>
