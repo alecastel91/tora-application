@@ -172,6 +172,9 @@ export default async function PublicProfilePage({ params }: Params) {
     sameAs: links.map((l) => l.href),
   };
 
+  // An agency that is also the profile name ("Saltwater Artists") isn't repeated under it.
+  const agency = p.agency && p.agency.trim().toLowerCase() !== p.name.trim().toLowerCase() ? p.agency : null;
+
   const identity = (
     <div className="flex flex-col gap-2.5">
       <div className="pp-label flex items-center gap-2 font-[family-name:var(--font-space-grotesk)] text-[11px] uppercase tracking-[0.16em] text-[#B9B9C6]">
@@ -190,9 +193,9 @@ export default async function PublicProfilePage({ params }: Params) {
           {p.venue.rooms ? <Count k="rooms" n={p.venue.rooms} /> : null}
         </div>
       )}
-      {p.role === "AGENT" && (p.agency || roster.length > 0) && (
+      {p.role === "AGENT" && (agency || roster.length > 0) && (
         <div className="text-sm text-[#B9B9C6]">
-          {p.agency}{p.agency && roster.length > 0 ? " · " : null}{roster.length > 0 && <Count k="agencyArtists" n={roster.length} />}
+          {agency}{agency && roster.length > 0 ? " · " : null}{roster.length > 0 && <Count k="agencyArtists" n={roster.length} />}
         </div>
       )}
       <GenreList genres={p.genres} />
