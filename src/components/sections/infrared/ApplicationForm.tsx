@@ -984,7 +984,7 @@ export function ApplicationForm({ onSubmit, onStepChange }: ApplicationFormProps
                                                 }}
                                                 className="text-xs md:text-sm text-white/70 underline underline-offset-4 font-tech"
                                             >
-                                                {t('email_typo_hint').replace('{email}', emailFix)}
+                                                {t('email_typo_hint').replace('{email}', () => emailFix)}
                                             </button>
                                         )}
                                         <InfraredInput
