@@ -129,7 +129,7 @@ export const kr: FoundingContent = {
     ],
     pricingNote: "TORA 가입은 무료이며, 네트워크의 퀄리티를 지키기 위해 모든 신청을 검토합니다. 더 고급 기능을 원하는 분들을 위한 프리미엄 플랜이 있으며, 파운딩 멤버(출시 전에 승인된 분들)는 가입 후 첫 3개월 동안 모든 기능을 무료로 사용해 볼 수 있습니다. 계속 이용할 의무는 없습니다. 웹에서 결제하면 모바일 앱보다 저렴합니다. 모바일 앱 가격에는 App Store 또는 Google Play 수수료가 포함되어 있습니다.",
     button: "지금 신청하기",
-    foot: "torahub.io · 2026년 하반기 출시 예정",
+    foot: "torahub.io · 1단계 오픈",
   },
   drawer: {
     role: "역할",

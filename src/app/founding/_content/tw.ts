@@ -129,7 +129,7 @@ export const tw: FoundingContent = {
     ],
     pricingNote: "加入 TORA 完全免費，每一份申請都會經過審核，以維持人脈網絡的品質。Premium 方案可解鎖最進階的功能；創始會員（在正式上線前獲得核准的申請者）可在加入平台後的前三個月免費使用所有功能，無須承諾繼續訂閱。在網頁上付款比在手機 App 中更便宜，因為 App 內的價格包含 App Store 或 Google Play 的抽成。",
     button: "立即申請",
-    foot: "torahub.io · 預計 2026 年下半年上線",
+    foot: "torahub.io · 第一階段現已開放",
   },
   drawer: {
     role: "角色",

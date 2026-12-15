@@ -129,7 +129,7 @@ export const pt: FoundingContent = {
     ],
     pricingNote: "Participar da TORA é grátis, e cada candidatura é avaliada para manter alta a qualidade da rede. O plano Premium desbloqueia os recursos mais avançados — e os Membros Fundadores (quem for aprovado antes do lançamento) recebem tudo grátis nos seus três primeiros meses na plataforma, sem nenhuma obrigação de continuar. Pagar na web custa menos do que no app para celular, onde o preço inclui a comissão da App Store ou do Google Play.",
     button: "Candidate-se agora",
-    foot: "torahub.io · lançamento previsto para o final de 2026",
+    foot: "torahub.io · Fase 1 aberta",
   },
   drawer: {
     role: "Papel",

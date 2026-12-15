@@ -129,7 +129,7 @@ export const cn: FoundingContent = {
     ],
     pricingNote: "加入 TORA 完全免费，每一份申请都会经过审核，以保证网络的质量。Premium 方案可解锁更高级的功能——创始会员（在正式上线前通过审核的用户）可在注册后的前三个月免费体验全部功能，无需承诺继续订阅。在网页上付款比在手机应用中更便宜，因为应用内价格包含 App Store 或 Google Play 的佣金。",
     button: "立即申请",
-    foot: "torahub.io · 预计 2026 年下半年上线",
+    foot: "torahub.io · 第一阶段现已开放",
   },
   drawer: {
     role: "角色",

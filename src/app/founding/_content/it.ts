@@ -129,7 +129,7 @@ export const it: FoundingContent = {
     ],
     pricingNote: "Entrare in TORA è gratuito, e ogni candidatura viene valutata per mantenere alta la qualità del network. Il piano Premium sblocca le funzionalità più avanzate — e i Membri Fondatori (chi viene approvato prima del lancio) le ricevono tutte gratis per i loro primi tre mesi sulla piattaforma, senza alcun obbligo di proseguire. Pagare sul web costa meno che nell'app mobile, dove il prezzo include la commissione dell'App Store o di Google Play.",
     button: "Candidati ora",
-    foot: "torahub.io · lancio previsto fine 2026",
+    foot: "torahub.io · Fase 1 aperta",
   },
   drawer: {
     role: "Ruolo",
