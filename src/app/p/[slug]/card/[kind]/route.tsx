@@ -102,20 +102,26 @@ export async function GET(req: Request, { params }: { params: Promise<{ slug: st
   const where = [p.city, p.country].filter(Boolean).join(", ");
   const link = `torahub.io/@${p.slug}`;
   const len = p.name.length;
+  // Story: the link sits in a dashed box sized for the member's Link sticker; it
+  // never wraps, so long slugs (up to 30 characters) step the type down instead.
+  const storyLinkSize = link.length <= 26 ? 40 : link.length <= 32 ? 36 : link.length <= 37 ? 32 : 28;
   const nameSize = og ? (len <= 12 ? 76 : len <= 18 ? 62 : 50) : len <= 10 ? (story ? 132 : 112) : len <= 16 ? (story ? 108 : 92) : (story ? 84 : 72);
 
-  const [photo, bold, medium, cjk] = await Promise.all([
+  const [photo, bold, medium, cjk, handle] = await Promise.all([
     p.photo ? photoDataUrl(p.photo, photoW, photoH) : Promise.resolve(null),
     googleFont("Space Grotesk", 700),
     googleFont("Inter", 500),
     // Names in Japanese, Chinese or Korean: only the glyphs the name needs.
     NON_LATIN.test(p.name) ? googleFont(/[\uac00-\ud7af]/.test(p.name) ? "Noto Sans KR" : "Noto Sans JP", 700, p.name) : Promise.resolve(null),
+    // The handle under the story logo, so people know which account to mention.
+    story ? googleFont("Inter", 600, "@tora.hub") : Promise.resolve(null),
   ]);
   const fonts = [
     bold && { name: "Display", data: bold, weight: 700 as const },
     medium && { name: "Body", data: medium, weight: 500 as const },
     cjk && { name: "CJK", data: cjk, weight: 700 as const },
-  ].filter(Boolean) as { name: string; data: ArrayBuffer; weight: 500 | 700 }[];
+    handle && { name: "Body", data: handle, weight: 600 as const },
+  ].filter(Boolean) as { name: string; data: ArrayBuffer; weight: 500 | 600 | 700 }[];
 
   // The artist's first five (their order), the rest as "+N".
   const genres = p.genres.slice(0, 5);
@@ -148,7 +154,18 @@ export async function GET(req: Request, { params }: { params: Promise<{ slug: st
       )}
       <div style={{ display: "flex", flexDirection: "column", marginTop: (story ? 64 : 34) * s }}>
         <div style={{ display: "flex", fontFamily: "Display", fontWeight: 700, fontSize: (story ? 46 : 38) * s, letterSpacing: 1 }}>{hook}</div>
-        <div style={{ display: "flex", alignSelf: "flex-start", marginTop: 20 * s, background: "#FF3366", borderRadius: 18 * s, padding: story ? "22px 34px" : `${18 * s}px ${30 * s}px`, fontSize: (story ? 40 : 34) * s, fontWeight: 500, color: "#fff" }}>{link}</div>
+        {story ? (
+          // Outlined target for the Link sticker Instagram makes the member add by hand.
+          <div style={{ display: "flex", alignItems: "center", alignSelf: "flex-start", marginTop: 20, border: "4px dashed #FF3366", borderRadius: 22, padding: "22px 34px", fontSize: storyLinkSize, fontWeight: 500, color: "#fff", whiteSpace: "nowrap" }}>
+            <svg width={40} height={40} viewBox="0 0 24 24" style={{ marginRight: 18, flexShrink: 0 }}>
+              <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" fill="none" stroke="#FF3366" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+              <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" fill="none" stroke="#FF3366" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+            {link}
+          </div>
+        ) : (
+          <div style={{ display: "flex", alignSelf: "flex-start", marginTop: 20 * s, background: "#FF3366", borderRadius: 18 * s, padding: `${18 * s}px ${30 * s}px`, fontSize: 34 * s, fontWeight: 500, color: "#fff" }}>{link}</div>
+        )}
       </div>
     </div>
   );
@@ -182,13 +199,13 @@ export async function GET(req: Request, { params }: { params: Promise<{ slug: st
           <div style={{ position: "absolute", left: 0, right: 0, top: 0, height: 240, display: "flex", backgroundImage: "linear-gradient(to bottom, rgba(0,0,0,0.5), rgba(0,0,0,0))" }} />
         )}
         {/* Feed post: logo in the corner. Story: Instagram's own header covers the
-            top, so the logo signs off at the bottom with the tagline, as one lockup. */}
+            top, so the logo signs off at the bottom with the account to mention, as one lockup. */}
         {!story && logo(210, { position: "absolute", top: 56, left: 60 })}
         <div style={{ position: "absolute", left: 72, right: 72, bottom: story ? 420 : 72, display: "flex" }}>{identity}</div>
         {story && (
           <div style={{ position: "absolute", left: 72, right: 72, bottom: 280, display: "flex", alignItems: "center" }}>
             {logo(150, {})}
-            <div style={{ display: "flex", marginLeft: 22, paddingLeft: 22, borderLeft: "2px solid #3A3A45", fontSize: 22, letterSpacing: 6, color: "#B9B9C6" }}>WHERE MUSIC MEETS</div>
+            <div style={{ display: "flex", marginLeft: 22, paddingLeft: 22, borderLeft: "2px solid #3A3A45", fontSize: 30, fontWeight: 600, letterSpacing: 1, color: "#fff" }}>@tora.hub</div>
           </div>
         )}
       </div>
