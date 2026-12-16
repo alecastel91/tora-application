@@ -119,6 +119,7 @@ export default function AdminDashboard() {
     const [error, setError] = useState("");
     const [applications, setApplications] = useState<Application[]>([]);
     const [loading, setLoading] = useState(false);
+    const [flashId, setFlashId] = useState<string | null>(null);
     const [filter, setFilter] = useState("all");
     const [roleFilter, setRoleFilter] = useState("all");
     const [searchQuery, setSearchQuery] = useState("");
@@ -237,8 +238,10 @@ export default function AdminDashboard() {
         setApplications([]);
     };
 
-    const loadApplications = async () => {
-        setLoading(true);
+    // quiet: refresh without the spinner, so the list stays mounted and the
+    // founder keeps their scroll position after an action.
+    const loadApplications = async ({ quiet = false } = {}) => {
+        if (!quiet) setLoading(true);
         try {
             const res = await fetch(`/api/admin/waitlist?env=${envMode}`, { cache: 'no-store' });
             const data = await res.json();
@@ -247,8 +250,21 @@ export default function AdminDashboard() {
         } catch (err) {
             console.error('Error loading applications:', err);
         } finally {
-            setLoading(false);
+            if (!quiet) setLoading(false);
         }
+    };
+
+    // After a row action: swap in the updated row, briefly mark the next row
+    // so the founder can carry on, and refresh quietly in the background.
+    const afterRowAction = (id: string, row?: Application) => {
+        const i = filteredApplications.findIndex(a => a.id === id);
+        const next = i >= 0 ? filteredApplications[i + 1] : undefined;
+        if (next) {
+            setFlashId(next.id);
+            setTimeout(() => setFlashId(f => (f === next.id ? null : f)), 2000);
+        }
+        if (row) setApplications(prev => prev.map(a => (a.id === id ? { ...a, ...row } : a)));
+        loadApplications({ quiet: true });
     };
 
     const patchWaitlistRow = async (id: string, body: Record<string, unknown>) => {
@@ -268,10 +284,7 @@ export default function AdminDashboard() {
 
         try {
             console.log('Approving application:', application.id);
-            await patchWaitlistRow(application.id, { status: 'APPROVED' });
-
-            alert(`✅ ${displayName} has been approved!`);
-            await loadApplications(); // Wait for reload to complete
+            afterRowAction(application.id, await patchWaitlistRow(application.id, { status: 'APPROVED' }));
         } catch (err) {
             console.error('Error approving:', err);
             alert(`Failed to approve application: ${err}`);
@@ -298,7 +311,8 @@ export default function AdminDashboard() {
                 alert(`Failed to remove row: ${data.error || 'unknown error'}`);
                 return;
             }
-            await loadApplications();
+            setApplications(prev => prev.filter(a => a.id !== application.id));
+            loadApplications({ quiet: true });
         } catch (err) {
             console.error('Remove row error:', err);
             alert(`Failed to remove row: ${err}`);
@@ -347,7 +361,7 @@ export default function AdminDashboard() {
                 return;
             }
             alert(`✓ All data for ${application.email} has been deleted.`);
-            await loadApplications();
+            loadApplications({ quiet: true });
         } catch (err) {
             console.error('GDPR deletion error:', err);
             alert(`Deletion failed: ${err}`);
@@ -360,7 +374,7 @@ export default function AdminDashboard() {
 
         try {
             console.log('Declining application:', application.id);
-            await patchWaitlistRow(application.id, { status: 'DECLINED' });
+            const row = await patchWaitlistRow(application.id, { status: 'DECLINED' });
 
             // Send decline email (fire-and-forget — don't block on failure)
             fetch('/api/send-decline', {
@@ -381,8 +395,7 @@ export default function AdminDashboard() {
                 })
                 .catch(err => console.log('Decline email error (status updated anyway):', err));
 
-            alert(`❌ ${displayName} has been declined.`);
-            await loadApplications(); // Wait for reload to complete
+            afterRowAction(application.id, row);
         } catch (err) {
             console.error('Error declining:', err);
             alert(`Failed to decline application: ${err}`);
@@ -482,7 +495,7 @@ export default function AdminDashboard() {
             // Step 2: Backend invitation succeeded — mark the waitlist row
             // as INVITED. If this fails, we alert the admin; the backend
             // already has the invitation and they can manually reconcile.
-            await patchWaitlistRow(application.id, {
+            const row = await patchWaitlistRow(application.id, {
                 status: 'INVITED',
                 coupon_code: couponCode,
                 invited_at: new Date().toISOString(),
@@ -510,8 +523,6 @@ export default function AdminDashboard() {
                         }
                     })
                     .catch(err => console.log('Email error:', err));
-
-                alert(`✅ Profile approved for ${displayName}!`);
             } else {
                 // New user: send invitation email with code. AWAIT it and
                 // surface the result (F8-01) — the invitation + code are already
@@ -543,9 +554,7 @@ export default function AdminDashboard() {
                     emailDetail = e instanceof Error ? e.message : String(e);
                 }
 
-                if (emailOk) {
-                    alert(`✅ Invitation sent to ${displayName}!\nCoupon Code: ${couponCode}`);
-                } else {
+                if (!emailOk) {
                     alert(
                         `⚠️ ${displayName} is invited and the code is SAVED — but the EMAIL FAILED to send.\n\n` +
                         `Code: ${couponCode}\nReason: ${emailDetail}\n\n` +
@@ -553,7 +562,7 @@ export default function AdminDashboard() {
                     );
                 }
             }
-            await loadApplications();
+            afterRowAction(application.id, row);
         } catch (err) {
             console.error('Error sending invitation:', err);
             const message = err instanceof Error ? err.message : String(err);
@@ -627,7 +636,7 @@ export default function AdminDashboard() {
         }
 
         setBulk(prev => prev ? { ...prev, running: false } : prev);
-        await loadApplications();
+        await loadApplications({ quiet: true });
     };
 
     const getStatusColor = (status: string) => {
@@ -999,7 +1008,7 @@ export default function AdminDashboard() {
                                 key={app.id}
                                 initial={{ opacity: 0, y: 20 }}
                                 animate={{ opacity: 1, y: 0 }}
-                                className="relative bg-white/5 border border-white/10 rounded-xl p-6 hover:bg-white/[0.07] transition-colors"
+                                className={`relative bg-white/5 border border-white/10 rounded-xl p-6 hover:bg-white/[0.07] transition-[background-color,box-shadow] duration-500 ${flashId === app.id ? 'ring-2 ring-[#FF3366]/60' : ''}`}
                             >
                                 {/* Remove single waitlist row (does NOT touch the user account or
                                     any other rows for the same email — for that, use Delete (GDPR)) */}
