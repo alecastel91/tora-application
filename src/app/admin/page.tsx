@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { RecapView } from "./RecapView";
 import { InsightsView } from "./InsightsView";
 import { ModerationView, fetchReports, type Report } from "./ModerationView";
@@ -240,13 +240,17 @@ export default function AdminDashboard() {
 
     // quiet: refresh without the spinner, so the list stays mounted and the
     // founder keeps their scroll position after an action.
+    // Only the latest load may write: two quick actions start two refreshes,
+    // and an older response arriving last would show a stale status.
+    const loadSeq = useRef(0);
     const loadApplications = async ({ quiet = false } = {}) => {
+        const seq = ++loadSeq.current;
         if (!quiet) setLoading(true);
         try {
             const res = await fetch(`/api/admin/waitlist?env=${envMode}`, { cache: 'no-store' });
             const data = await res.json();
             if (!res.ok) throw new Error(data?.error || `HTTP ${res.status}`);
-            setApplications(data.rows || []);
+            if (seq === loadSeq.current) setApplications(data.rows || []);
         } catch (err) {
             console.error('Error loading applications:', err);
         } finally {
