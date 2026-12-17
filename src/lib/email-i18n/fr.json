@@ -375,5 +375,20 @@
     "heading": "Des nouvelles de votre candidature",
     "lead": "Merci de l'intérêt que vous portez à TORA. Après un examen attentif, nous ne sommes pas en mesure d'approuver votre candidature pour le moment. Notre communauté est sélectionnée pour rester professionnelle et digne de confiance, et nous n'avons pas trouvé la bonne adéquation à ce stade. Cela pourra évoluer à mesure que la communauté grandit.",
     "note": "À mesure que TORA grandira, nous ouvrirons la plateforme à davantage de membres, et vous êtes le bienvenu pour postuler à nouveau plus tard. Suivez @tora.hub pour connaître les prochaines ouvertures. Si vous pensez que cette décision est une erreur, écrivez à support@torahub.io."
+  },
+  "inviteReminder": {
+    "r1.subject": "{{firstName}}, votre invitation à TORA vous attend",
+    "r1.heading": "Votre invitation vous attend",
+    "r1.body": "Il y a quelques jours, vous avez reçu une invitation à rejoindre TORA et votre place est toujours disponible. Votre code : {{code}}. Créer votre profil ne prend que quelques minutes.",
+    "r1.note": "Vous ne trouvez pas le premier e-mail ? Cherchez « TORA » dans votre boîte de réception et vos spams.",
+    "r2.subject": "Votre profil TORA vous attend toujours",
+    "r2.heading": "Le réseau prend forme",
+    "r2.body": "Artistes, agents, promoteurs et venues créent déjà leur profil sur TORA. Le vôtre commence avec votre code : {{code}}.",
+    "r2.founding": "Vos mois de membre fondateur commencent le jour de votre inscription, pas avant.",
+    "r2.foundingAtOpening": "Vos mois de membre fondateur ne commencent qu'à l'ouverture de TORA à tous.",
+    "r3.subject": "Dernier rappel : votre invitation à TORA",
+    "r3.heading": "Votre place sur TORA est toujours disponible",
+    "r3.body": "C'est le dernier rappel que nous vous envoyons. Votre code {{code}} reste valable dès que vous le souhaitez.",
+    "button": "Créer mon profil"
   }
 }

@@ -520,5 +520,25 @@
     "heading": "Update on your application",
     "lead": "Thank you for your interest in TORA. After careful review, we're unable to approve your application at this time. Our community is curated to keep it professional and trusted, and we weren't able to find the right fit at this stage. This may change as the community grows.",
     "note": "As TORA grows we will open up to more members, and you are welcome to apply again later. Follow @tora.hub for new openings. If you believe this decision was made in error, write to support@torahub.io."
+  },
+  "inviteReminder": {
+    "_meta": [
+      "Your invitation is waiting (reminders 1-3)",
+      "Invited, not signed up yet: 3, 10 and 21 days after the invitation",
+      "backend · main"
+    ],
+    "r1.subject": "{{firstName}}, your TORA invitation is waiting",
+    "r1.heading": "Your invitation is waiting",
+    "r1.body": "You were invited to join TORA a few days ago and your place is still open. Your code: {{code}}. Creating your profile takes a couple of minutes.",
+    "r1.note": "Can't find the first email? Search your inbox and spam folder for \"TORA\".",
+    "r2.subject": "Your TORA profile is still waiting for you",
+    "r2.heading": "The network is taking shape",
+    "r2.body": "Artists, agents, promoters and venues are already building their TORA profiles. Yours starts with your code: {{code}}.",
+    "r2.founding": "Your founding months start the day you sign up, not before.",
+    "r2.foundingAtOpening": "Your founding months only start once TORA opens to everyone.",
+    "r3.subject": "Last reminder: your TORA invitation",
+    "r3.heading": "Your place on TORA is still open",
+    "r3.body": "This is the last reminder we'll send. Your code {{code}} still works whenever you're ready.",
+    "button": "Create my profile"
   }
 }
