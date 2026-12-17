@@ -400,11 +400,14 @@ export default function AdminDashboard() {
 
     // The manual send skips the backend's spacing rule, so a second click
     // would send the next step at once: one reminder in flight at a time.
+    // The ref answers within the same tick; the state greys the buttons.
+    const remindLock = useRef(false);
     const [remindingId, setRemindingId] = useState<string | null>(null);
     const handleRemind = async (application: Application) => {
-        if (remindingId) return;
+        if (remindLock.current) return;
         const n = (application.reminder_count ?? 0) + 1;
         if (!confirm(`Send reminder ${n}/3 to ${application.email}?`)) return;
+        remindLock.current = true;
         setRemindingId(application.id);
         try {
             const res = await fetch(`/api/admin/waitlist/${application.id}/remind`, { method: 'POST' });
@@ -415,6 +418,7 @@ export default function AdminDashboard() {
         } catch (err) {
             alert(`Reminder not sent: ${err instanceof Error ? err.message : err}`);
         } finally {
+            remindLock.current = false;
             setRemindingId(null);
         }
     };
@@ -1249,7 +1253,8 @@ export default function AdminDashboard() {
                                                         <option value="FOUNDING" className="bg-black text-white">FOUNDING</option>
                                                         <option value="LAUNCH" className="bg-black text-white">LAUNCH</option>
                                                         <option value="STANDARD" className="bg-black text-white">{`STANDARD (${STANDARD_NOTE})`}</option>
-                                                        <option value="INFLUENCER" className="bg-black text-white">INFLUENCER</option>
+                                                        {/* Shown as Ambassador since 2026-12-17; the stored package stays INFLUENCER. */}
+                                                        <option value="INFLUENCER" className="bg-black text-white">AMBASSADOR</option>
                                                         <option value="ADMIN" className="bg-black text-white">ADMIN</option>
                                                     </select>
                                                 )}
