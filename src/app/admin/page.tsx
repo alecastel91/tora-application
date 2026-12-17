@@ -24,6 +24,14 @@ import { TORALoader } from "@/components/ui/TORALoader";
 // stopped working when we enabled RLS to close the PII leak.
 const envMode = process.env.NEXT_PUBLIC_ENV_MODE || 'production';
 
+// Backend refusal codes for POST /waitlist/:id/remind, as admin alerts.
+const REMIND_ERRORS: Record<string, string> = {
+    SIGNED_UP: 'They have already signed up.',
+    REMINDERS_DONE: 'All 3 reminders have been sent.',
+    NOT_REMINDABLE: 'This invitation can no longer be reminded.',
+    DAILY_CAP: "Today's reminder limit is reached. Try again tomorrow.",
+};
+
 // "Invite all approved" runs in batches of this size per server call
 // (mirrors BATCH_MAX in /api/admin/send-invitations-bulk).
 const BULK_BATCH = 5;
@@ -74,6 +82,9 @@ export interface Application {
     status: string;
     coupon_code: string | null;
     invited_at: string | null;
+    // Invitation reminders (backend cron, max 3; a new code resets them).
+    reminder_count?: number;
+    last_reminder_at?: string | null;
     // Campaign that brought this applicant. Null = Direct, which is normal.
     // Written by the website; sanitised again by a DB trigger. See
     // src/lib/attribution.ts and tora-backend/migrations/006_*.sql.
@@ -384,6 +395,27 @@ export default function AdminDashboard() {
         } catch (err) {
             console.error('GDPR deletion error:', err);
             alert(`Deletion failed: ${err}`);
+        }
+    };
+
+    // The manual send skips the backend's spacing rule, so a second click
+    // would send the next step at once: one reminder in flight at a time.
+    const [remindingId, setRemindingId] = useState<string | null>(null);
+    const handleRemind = async (application: Application) => {
+        if (remindingId) return;
+        const n = (application.reminder_count ?? 0) + 1;
+        if (!confirm(`Send reminder ${n}/3 to ${application.email}?`)) return;
+        setRemindingId(application.id);
+        try {
+            const res = await fetch(`/api/admin/waitlist/${application.id}/remind`, { method: 'POST' });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) throw new Error(REMIND_ERRORS[data?.code] || data?.error || `HTTP ${res.status}`);
+            setApplications(prev => prev.map(a => (a.id === application.id ? { ...a, ...data } : a)));
+            loadApplications({ quiet: true });
+        } catch (err) {
+            alert(`Reminder not sent: ${err instanceof Error ? err.message : err}`);
+        } finally {
+            setRemindingId(null);
         }
     };
 
@@ -1248,6 +1280,20 @@ export default function AdminDashboard() {
                                                 <div className="text-white/40 text-xs mt-1">
                                                     Sent: {app.invited_at ? new Date(app.invited_at).toLocaleString() : 'N/A'}
                                                 </div>
+                                                {!!app.reminder_count && (
+                                                    <div className="text-white/40 text-xs mt-1">
+                                                        Reminded {app.reminder_count}/3{app.last_reminder_at ? ` · ${new Date(app.last_reminder_at).toLocaleDateString()}` : ''}
+                                                    </div>
+                                                )}
+                                                {envMode === 'production' && app.application_type !== 'ADD_PROFILE' && (app.reminder_count ?? 0) < 3 && (
+                                                    <button
+                                                        onClick={() => handleRemind(app)}
+                                                        disabled={remindingId !== null}
+                                                        className="mt-2 disabled:opacity-50 px-3 py-1.5 bg-blue-500/10 hover:bg-blue-500/20 text-blue-300 border border-blue-500/30 rounded text-xs font-semibold transition-colors w-full"
+                                                    >
+                                                        Send reminder
+                                                    </button>
+                                                )}
                                             </div>
                                         )}
                                         {app.status === 'SIGNED_UP' && (
