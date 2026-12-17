@@ -390,5 +390,10 @@
     "r3.heading": "Tu lugar en TORA sigue disponible",
     "r3.body": "Este es el último recordatorio que te enviaremos. Tu código {{code}} sigue funcionando cuando quieras.",
     "button": "Crear mi perfil"
+  },
+  "representationRequest": {
+    "subject": "{{agentName}} quiere representarte en TORA",
+    "heading": "{{agentName}} quiere representarte",
+    "body": "Abre TORA para aceptar o rechazar. Nada cambia hasta que respondas."
   }
 }

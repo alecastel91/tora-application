@@ -540,5 +540,15 @@
     "r3.heading": "Your place on TORA is still open",
     "r3.body": "This is the last reminder we'll send. Your code {{code}} still works whenever you're ready.",
     "button": "Create my profile"
+  },
+  "representationRequest": {
+    "_meta": [
+      "An agent wants to represent you",
+      "Before launch, an agent sent a representation request to the artist's email",
+      "backend · main"
+    ],
+    "subject": "{{agentName}} wants to represent you on TORA",
+    "heading": "{{agentName}} wants to represent you",
+    "body": "Open TORA to accept or decline. Nothing changes until you answer."
   }
 }

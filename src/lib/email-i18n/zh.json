@@ -390,5 +390,10 @@
     "r3.heading": "你在 TORA 的名额仍然保留",
     "r3.body": "这是我们发送的最后一次提醒。你准备好时，邀请码 {{code}} 依然有效。",
     "button": "创建我的档案"
+  },
+  "representationRequest": {
+    "subject": "{{agentName}} 希望在 TORA 上担任你的经纪人",
+    "heading": "{{agentName}} 希望担任你的经纪人",
+    "body": "打开 TORA 接受或拒绝。在你回复之前，一切都不会改变。"
   }
 }
