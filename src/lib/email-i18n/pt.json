@@ -224,6 +224,7 @@
     "lead": "A TORA é uma rede por convite que reúne artistas, agentes, promotores e venues para fazer contatos, negociar bookings e organizar turnês internacionais. {{inviterName}} convidou você.",
     "button": "Candidate-se agora",
     "note": "O convite está vinculado a este endereço de email e expira em 90 dias.",
+    "founding": "Candidate-se a membro fundador antes de a TORA abrir para todos.",
     "footReason": "Você está recebendo este email porque {{inviterName}} convidou você para a TORA."
   },
   "premiumConfirmed": {

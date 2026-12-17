@@ -224,6 +224,7 @@
     "lead": "TORA es una red por invitación que reúne a artistas, agentes, promotores y venues para conectar, negociar contrataciones y coordinar giras internacionales. {{inviterName}} te ha invitado.",
     "button": "Solicítalo ahora",
     "note": "La invitación está vinculada a esta dirección de correo y caduca en 90 días.",
+    "founding": "Presenta tu solicitud para ser miembro fundador antes de que TORA abra para todos.",
     "footReason": "Recibes este correo porque {{inviterName}} te ha invitado a TORA."
   },
   "premiumConfirmed": {

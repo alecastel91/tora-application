@@ -224,6 +224,7 @@
     "lead": "TORA 是一个邀请制专业网络，让电子音乐产业的艺人、经纪人、主办方和场地在同一平台上建立联系、洽谈演出并规划国际巡演。{{inviterName}} 邀请你加入。",
     "button": "立即申请",
     "note": "此邀请与本邮箱地址绑定，90 天后失效。",
+    "founding": "在 TORA 全面开放前申请成为创始会员。",
     "footReason": "你收到这封邮件，是因为 {{inviterName}} 邀请你加入 TORA。"
   },
   "premiumConfirmed": {

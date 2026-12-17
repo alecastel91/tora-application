@@ -284,6 +284,7 @@
     "lead": "TORA is the invite-only network where artists, agents, promoters and venues of the club music industry connect, negotiate bookings and plan international tours. {{inviterName}} invited you.",
     "button": "Apply now",
     "note": "The invitation is tied to this email address and expires in 90 days.",
+    "founding": "Apply to become a founding member before TORA opens to everyone.",
     "footReason": "You are receiving this because {{inviterName}} invited you to TORA."
   },
   "premiumConfirmed": {
