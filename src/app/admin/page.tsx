@@ -111,9 +111,14 @@ function addProfileAccountMatches(app: Application, all: Application[]): boolean
     );
 }
 
-// The dashboard's views, in tab order, with their labels.
+// Status filters, in button order; ?filter= deep links pick one of them.
 const FILTERS = ['all', 'pending', 'approved', 'invited', 'signed_up', 'declined'];
 
+// Until launch the backend saves STANDARD as FOUNDING (and the email says
+// Founding). At launch, drop the note.
+const STANDARD_NOTE = 'Founding before launch';
+
+// The dashboard's views, in tab order, with their labels.
 const VIEWS = { applications: 'Applications', recap: 'Recap', insights: 'Insights', moderation: 'Moderation', organisations: 'Agencies' } as const;
 
 export default function AdminDashboard() {
@@ -457,6 +462,7 @@ export default function AdminDashboard() {
             }
             // Profile-only is for brand-new accounts; an existing account keeps its access level.
             const accessLevel = hasAccount || application.application_type === 'ADD_PROFILE' ? undefined : accessFor(application.id);
+            const requestedPackage = invitationPackages[application.id] || 'STANDARD';
 
             // Generate unique coupon code (format: TORA-XXXX-XXXX)
             const couponCode = `TORA-${Math.random().toString(36).substring(2, 6).toUpperCase()}-${Math.random().toString(36).substring(2, 6).toUpperCase()}`;
@@ -470,7 +476,7 @@ export default function AdminDashboard() {
                 body: JSON.stringify({
                     code: couponCode,
                     email: application.email,
-                    couponPackage: invitationPackages[application.id] || 'STANDARD',
+                    couponPackage: requestedPackage,
                     accessLevel,
                     referralCode: application.referral_code || undefined,
                     language: application.language || undefined,
@@ -506,7 +512,7 @@ export default function AdminDashboard() {
             // turns STANDARD into FOUNDING, and the email must follow what it saved.
             const created = (await backendRes.json().catch(() => ({})))?.invitation;
             const grantedAccess: string | undefined = created?.accessLevel || accessLevel;
-            const grantedPackage: string = created?.couponPackage || invitationPackages[application.id] || 'STANDARD';
+            const grantedPackage: string = created?.couponPackage || requestedPackage;
 
             console.log('Invitation created in backend successfully');
 
@@ -617,7 +623,7 @@ export default function AdminDashboard() {
             (held > 0 ? `${held} unverified "Additional Profile" row(s) are held back — invite those one by one.\n` : '') +
             `Packages: ${breakdown}\n` +
             `Access: ${approved.filter(a => a.application_type !== 'ADD_PROFILE' && fullAccess[a.id]).length} full now (friends), the rest profile-only until launch\n` +
-            `(set each row's package dropdown first if it should not be STANDARD)\n\n` +
+            `(set each row's package dropdown first if it should not be STANDARD: ${STANDARD_NOTE})\n\n` +
             `Emails go out at roughly one per second. You can leave this page open and watch progress.`
         )) return;
 
@@ -1210,7 +1216,7 @@ export default function AdminDashboard() {
                                                     >
                                                         <option value="FOUNDING" className="bg-black text-white">FOUNDING</option>
                                                         <option value="LAUNCH" className="bg-black text-white">LAUNCH</option>
-                                                        <option value="STANDARD" className="bg-black text-white">STANDARD</option>
+                                                        <option value="STANDARD" className="bg-black text-white">{`STANDARD (${STANDARD_NOTE})`}</option>
                                                         <option value="INFLUENCER" className="bg-black text-white">INFLUENCER</option>
                                                         <option value="ADMIN" className="bg-black text-white">ADMIN</option>
                                                     </select>

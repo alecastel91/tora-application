@@ -24,9 +24,10 @@ const targets: Record<AdminTarget, () => { backendUrl?: string; apiKey?: string;
  * the same key, so a queue needs no second copy of its routes to be worked
  * from the cockpit.
  */
-export async function proxyAdmin(target: AdminTarget, path: string, init?: { method?: string; body?: unknown; core?: boolean }) {
+export async function proxyAdmin(target: AdminTarget, path: string, init?: { method?: string; body?: unknown; core?: boolean; root?: boolean }) {
   const { backendUrl, apiKey, base: ownBase } = targets[target]();
-  const base = init?.core ? '/admin' : ownBase;
+  // root: a backend route outside /admin (e.g. the public VAPID key).
+  const base = init?.root ? '' : init?.core ? '/admin' : ownBase;
   if (!backendUrl || !apiKey) {
     return NextResponse.json({ error: `Server misconfigured: ${target} backend env missing` }, { status: 500 });
   }
@@ -37,7 +38,8 @@ export async function proxyAdmin(target: AdminTarget, path: string, init?: { met
       ...(init?.body ? { body: JSON.stringify(init.body) } : {}),
       cache: 'no-store',
     });
-    const data = await res.json();
+    // A route the backend doesn't have answers with Express's HTML 404, not JSON.
+    const data = await res.json().catch(() => ({ error: `Backend answered ${res.status}` }));
     return NextResponse.json(data, { status: res.status });
   } catch (err) {
     console.error(`[admin proxy ${target}]`, path, err);

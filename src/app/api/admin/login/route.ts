@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { createAdminSessionToken, adminSession } from "@/lib/adminAuth";
+import { createAdminSessionToken, adminSession, sessionTtl } from "@/lib/adminAuth";
 import { checkLimit, clientIp, recordEvent } from "@/lib/security";
 
 // Five wrong guesses from one address, then that address waits out the window.
@@ -56,7 +56,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Invalid password" }, { status: 401 });
   }
 
-  const ttl = scope === "full" && body.remember === true ? adminSession.rememberTtlSeconds : adminSession.ttlSeconds;
+  const ttl = sessionTtl(scope, body.remember === true);
   const token = await createAdminSessionToken(scope, ttl);
   const response = NextResponse.json({ ok: true, scope });
   response.cookies.set(adminSession.cookieName, token, {

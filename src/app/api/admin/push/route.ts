@@ -6,16 +6,7 @@ import { proxyAdmin } from '../_lib';
  * GET → the backend's VAPID public key; POST/DELETE { subscription | endpoint }
  * save or remove this device as a receiver of admin pushes.
  */
-export async function GET() {
-  const backendUrl = process.env.BACKEND_API_URL;
-  if (!backendUrl) return NextResponse.json({ error: 'Server misconfigured' }, { status: 500 });
-  try {
-    const res = await fetch(`${backendUrl}/push/vapid-public-key`, { cache: 'no-store' });
-    return NextResponse.json(await res.json(), { status: res.status });
-  } catch {
-    return NextResponse.json({ error: 'Backend unreachable' }, { status: 502 });
-  }
-}
+export const GET = () => proxyAdmin('prod', '/push/vapid-public-key', { root: true });
 
 const isPushUrl = (v: unknown): v is string => typeof v === 'string' && v.startsWith('https://') && v.length <= 2048;
 

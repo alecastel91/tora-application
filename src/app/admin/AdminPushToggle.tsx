@@ -11,6 +11,10 @@ type State = 'hidden' | 'install' | 'off' | 'on' | 'denied' | 'busy';
 
 const SCOPE = '/admin';
 
+// iPadOS Safari reports a Mac user agent; touch points give it away.
+const isIos = () => /iPhone|iPad/.test(navigator.userAgent)
+    || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+
 export const isStandalone = () =>
     window.matchMedia('(display-mode: standalone)').matches
     || (navigator as Navigator & { standalone?: boolean }).standalone === true;
@@ -20,18 +24,41 @@ function keyBytes(base64: string) {
     return Uint8Array.from(raw, (c) => c.charCodeAt(0));
 }
 
+// GET the VAPID key, POST/DELETE this device; throws the server's error.
+async function pushApi(method: 'GET' | 'POST' | 'DELETE', body?: unknown) {
+    const res = await fetch('/api/admin/push', {
+        method,
+        cache: 'no-store',
+        ...(body ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {}),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data?.error || `HTTP ${res.status}`);
+    return data;
+}
+
+// Same body shape as the service worker's pushsubscriptionchange handler.
+const saveSubscription = (sub: PushSubscription) => pushApi('POST', { subscription: sub.toJSON() });
+
+const message = (err: unknown) => (err instanceof Error ? err.message : String(err));
+
 export function AdminPushToggle() {
     const [state, setState] = useState<State>('hidden');
 
     useEffect(() => {
         if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
-            setState(/iPhone|iPad/.test(navigator.userAgent) && !isStandalone() ? 'install' : 'hidden');
+            setState(isIos() && !isStandalone() ? 'install' : 'hidden');
             return;
         }
         if (Notification.permission === 'denied') { setState('denied'); return; }
+        // Re-send an existing subscription on every visit (an idempotent upsert),
+        // so a row the backend lost or pruned comes back instead of the switch
+        // saying "on" while nothing arrives.
         navigator.serviceWorker.getRegistration(SCOPE)
             .then((reg) => reg?.pushManager.getSubscription())
-            .then((sub) => setState(sub ? 'on' : 'off'))
+            .then((sub) => {
+                setState(sub ? 'on' : 'off');
+                if (sub) saveSubscription(sub).catch(() => {});
+            })
             .catch(() => setState('off'));
     }, []);
 
@@ -45,24 +72,19 @@ export function AdminPushToggle() {
             }
             const reg = await navigator.serviceWorker.register('/admin-sw.js', { scope: SCOPE });
             await navigator.serviceWorker.ready;
-            const keyRes = await fetch('/api/admin/push', { cache: 'no-store' });
-            const { key, error } = await keyRes.json().catch(() => ({}));
-            if (!keyRes.ok || !key) throw new Error(error || `HTTP ${keyRes.status}`);
+            const { key } = await pushApi('GET');
+            if (!key) throw new Error('No push key');
             const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(key) });
-            const res = await fetch('/api/admin/push', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ subscription: sub.toJSON() }),
-            });
-            if (!res.ok) {
-                const body = await res.json().catch(() => ({}));
+            try {
+                await saveSubscription(sub);
+            } catch (err) {
                 await sub.unsubscribe();
-                throw new Error(body?.error || `HTTP ${res.status}`);
+                throw err;
             }
             setState('on');
         } catch (err) {
             setState('off');
-            alert(`Could not turn on notifications: ${err instanceof Error ? err.message : err}`);
+            alert(`Could not turn on notifications: ${message(err)}`);
         }
     };
 
@@ -71,15 +93,14 @@ export function AdminPushToggle() {
         try {
             const sub = await (await navigator.serviceWorker.getRegistration(SCOPE))?.pushManager.getSubscription();
             if (sub) {
-                await fetch('/api/admin/push', {
-                    method: 'DELETE',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ endpoint: sub.endpoint }),
-                });
+                // Backend first: if it refuses, the device stays subscribed and the switch stays on.
+                await pushApi('DELETE', { endpoint: sub.endpoint });
                 await sub.unsubscribe();
             }
-        } finally {
             setState('off');
+        } catch (err) {
+            setState('on');
+            alert(`Could not turn off notifications: ${message(err)}`);
         }
     };
 
