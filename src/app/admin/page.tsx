@@ -502,7 +502,11 @@ export default function AdminDashboard() {
                 );
             }
             // The access the member really got (FULL after the launch switch): the email follows it.
-            const grantedAccess: string | undefined = (await backendRes.json().catch(() => ({})))?.invitation?.accessLevel || accessLevel;
+            // The access and package the member really got: before launch the backend
+            // turns STANDARD into FOUNDING, and the email must follow what it saved.
+            const created = (await backendRes.json().catch(() => ({})))?.invitation;
+            const grantedAccess: string | undefined = created?.accessLevel || accessLevel;
+            const grantedPackage: string = created?.couponPackage || invitationPackages[application.id] || 'STANDARD';
 
             console.log('Invitation created in backend successfully');
 
@@ -554,7 +558,7 @@ export default function AdminDashboard() {
                             email: application.email,
                             role: application.role,
                             couponCode: couponCode,
-                            couponPackage: invitationPackages[application.id] || 'STANDARD',
+                            couponPackage: grantedPackage,
                             accessLevel: grantedAccess,
                             language: application.language,
                         }),

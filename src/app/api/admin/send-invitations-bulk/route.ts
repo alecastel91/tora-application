@@ -175,6 +175,8 @@ export async function POST(request: Request) {
       // launch switch, or an existing account's own level): the email follows it.
       const created = await createRes.json().catch(() => ({}));
       const grantedAccess: string | undefined = created?.invitation?.accessLevel || accessLevel;
+      // Before launch the backend turns STANDARD into FOUNDING: the email follows what it saved.
+      const grantedPackage: string = created?.invitation?.couponPackage || couponPackage;
 
       // 2. Waitlist row → INVITED
       const patchRes = await fetch(`${backendUrl}/admin/waitlist/${encodeURIComponent(row.id)}?env=${env}`, {
@@ -201,7 +203,7 @@ export async function POST(request: Request) {
             email: row.email,
             role: row.role,
             couponCode: code,
-            couponPackage,
+            couponPackage: grantedPackage,
             accessLevel: grantedAccess,
             lang: row.language,
           });
