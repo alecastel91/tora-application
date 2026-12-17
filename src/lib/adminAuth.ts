@@ -2,6 +2,8 @@ import { SignJWT, jwtVerify, type JWTPayload } from "jose";
 
 const SESSION_COOKIE_NAME = "admin_session";
 const SESSION_TTL_SECONDS = 60 * 60 * 24; // 24 hours
+// The installed TORA Admin app on the founder's phone (full scope only).
+const REMEMBER_TTL_SECONDS = 60 * 60 * 24 * 30;
 
 function getSecret(): Uint8Array {
   const secret = process.env.ADMIN_JWT_SECRET;
@@ -13,13 +15,13 @@ function getSecret(): Uint8Array {
 // (Jenn — /beta-admin and the /api/admin/beta APIs only). The proxy enforces the split.
 export type AdminScope = "full" | "beta";
 
-export async function createAdminSessionToken(scope: AdminScope = "full"): Promise<string> {
+export async function createAdminSessionToken(scope: AdminScope = "full", ttlSeconds = SESSION_TTL_SECONDS): Promise<string> {
   const now = Math.floor(Date.now() / 1000);
   return new SignJWT({ role: "admin", scope })
     .setProtectedHeader({ alg: "HS256" })
     .setSubject("admin")
     .setIssuedAt(now)
-    .setExpirationTime(now + SESSION_TTL_SECONDS)
+    .setExpirationTime(now + ttlSeconds)
     .sign(getSecret());
 }
 
@@ -40,4 +42,5 @@ export async function verifyAdminSessionToken(
 export const adminSession = {
   cookieName: SESSION_COOKIE_NAME,
   ttlSeconds: SESSION_TTL_SECONDS,
+  rememberTtlSeconds: REMEMBER_TTL_SECONDS,
 };

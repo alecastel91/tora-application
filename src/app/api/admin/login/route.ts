@@ -15,7 +15,7 @@ export async function POST(request: Request) {
     );
   }
 
-  let body: { password?: string };
+  let body: { password?: string; remember?: boolean };
   try {
     body = await request.json();
   } catch {
@@ -56,14 +56,15 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Invalid password" }, { status: 401 });
   }
 
-  const token = await createAdminSessionToken(scope);
+  const ttl = scope === "full" && body.remember === true ? adminSession.rememberTtlSeconds : adminSession.ttlSeconds;
+  const token = await createAdminSessionToken(scope, ttl);
   const response = NextResponse.json({ ok: true, scope });
   response.cookies.set(adminSession.cookieName, token, {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
     sameSite: "lax",
     path: "/",
-    maxAge: adminSession.ttlSeconds,
+    maxAge: ttl,
   });
   return response;
 }

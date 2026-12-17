@@ -1,7 +1,8 @@
-import { NextResponse } from 'next/server';
+import { NextResponse, after } from 'next/server';
 import { Resend } from 'resend';
 import { buildApplicationReceived } from '@/lib/memberEmails';
 import { checkLimit, clientIp, recordEvent, serviceClient } from '@/lib/security';
+import { notifyAdmin } from '@/lib/adminNotify';
 
 const resend = new Resend(process.env.RESEND_API_KEY);
 
@@ -54,6 +55,9 @@ export async function POST(request: Request) {
       console.warn('[send-email] no recent application for the requested address — not sending');
       return NextResponse.json({ error: 'No recent application' }, { status: 403 });
     }
+
+    // A real application just landed: tell the TORA Admin app once the applicant has their answer.
+    after(() => notifyAdmin({ type: 'APPLICATION', role: safeRole, name: firstName }));
 
     const built = buildApplicationReceived({ firstName, email, role: safeRole, lang: safeLang || undefined });
 

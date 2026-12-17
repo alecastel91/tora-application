@@ -6,6 +6,7 @@ import { InsightsView } from "./InsightsView";
 import { ModerationView, fetchReports, type Report } from "./ModerationView";
 import { OrganisationsView } from "./OrganisationsView";
 import { ArtistDraftsView, fetchDrafts, type ArtistDraft } from "./ArtistDraftsView";
+import { AdminPushToggle, isStandalone } from "./AdminPushToggle";
 import { roleColor } from "@/lib/roleColors";
 import {
     type RowAttribution, sourceKey, sourceLabel, campaignDetail, mediumLabel, referrerLabel,
@@ -111,6 +112,8 @@ function addProfileAccountMatches(app: Application, all: Application[]): boolean
 }
 
 // The dashboard's views, in tab order, with their labels.
+const FILTERS = ['all', 'pending', 'approved', 'invited', 'signed_up', 'declined'];
+
 const VIEWS = { applications: 'Applications', recap: 'Recap', insights: 'Insights', moderation: 'Moderation', organisations: 'Agencies' } as const;
 
 export default function AdminDashboard() {
@@ -152,6 +155,12 @@ export default function AdminDashboard() {
         total: number;
         results: BulkResult[];
     } | null>(null);
+
+    // TORA Admin notifications open /admin?filter=pending (or signed_up).
+    useEffect(() => {
+        const f = new URLSearchParams(window.location.search).get('filter');
+        if (f && FILTERS.includes(f)) setFilter(f);
+    }, []);
 
     // Badge on the Verification nav button — how many profiles await review.
     useEffect(() => {
@@ -209,7 +218,8 @@ export default function AdminDashboard() {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 credentials: "include",
-                body: JSON.stringify({ password }),
+                // The installed TORA Admin app keeps its session for 30 days.
+                body: JSON.stringify({ password, remember: isStandalone() }),
             });
             const data = await res.json().catch(() => ({}));
             if (res.ok) {
@@ -785,6 +795,7 @@ export default function AdminDashboard() {
                                 </span>
                             ) : null}
                         </a>
+                        <AdminPushToggle />
                         <button
                             onClick={handleLogout}
                             className="text-white/60 hover:text-white text-sm uppercase tracking-wide"
@@ -936,7 +947,7 @@ export default function AdminDashboard() {
                 {/* Filters */}
                 <div className="flex flex-col md:flex-row gap-4 mb-6">
                     <div className="flex gap-2 overflow-x-auto">
-                        {['all', 'pending', 'approved', 'invited', 'signed_up', 'declined'].map(f => (
+                        {FILTERS.map(f => (
                             <button
                                 key={f}
                                 onClick={() => setFilter(f)}
