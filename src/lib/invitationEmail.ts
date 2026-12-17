@@ -17,12 +17,10 @@ export type SendResult = { ok: true; id?: string } | { ok: false; error: string 
 // STANDARD intentionally avoids saying "Standard" — every TORA member is exclusive.
 // STANDARD is the Free tier: no Premium trial.
 
-const HEADERS = {
-  'List-Unsubscribe': '<mailto:support@torahub.io?subject=Unsubscribe>',
-  'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
-};
-
-async function send(email: string, built: BuiltEmail, label: string, extraHeaders = true): Promise<SendResult> {
+// No List-Unsubscribe header: these are account emails, not a mailing list.
+// The header made Apple Mail show an "Unsubscribe" button on invitations, and
+// tapping it only mailed support@ (nothing unsubscribes anyone).
+async function send(email: string, built: BuiltEmail, label: string): Promise<SendResult> {
   try {
     const { data, error } = await resend.emails.send({
       from: 'TORA <invitation@mail.torahub.io>',
@@ -31,7 +29,6 @@ async function send(email: string, built: BuiltEmail, label: string, extraHeader
       subject: built.subject,
       html: built.html,
       text: built.text,
-      ...(extraHeaders ? { headers: HEADERS } : {}),
     });
     if (error) {
       console.error('Resend error:', error);
@@ -70,5 +67,5 @@ export async function sendAddProfileApprovedEmail(input: {
   profileName: string;
   lang?: string | null;
 }): Promise<SendResult> {
-  return send(input.email, buildAddProfileApproved({ role: input.role, profileName: input.profileName, lang: input.lang }), 'Add-profile-approved', false);
+  return send(input.email, buildAddProfileApproved({ role: input.role, profileName: input.profileName, lang: input.lang }), 'Add-profile-approved');
 }
