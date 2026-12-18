@@ -5,6 +5,7 @@ import { RecapView } from "./RecapView";
 import { InsightsView } from "./InsightsView";
 import { ModerationView, fetchReports, type Report } from "./ModerationView";
 import { OrganisationsView } from "./OrganisationsView";
+import { ReferralRewardsView } from "./ReferralRewardsView";
 import { ArtistDraftsView, fetchDrafts, type ArtistDraft } from "./ArtistDraftsView";
 import { AdminPushToggle, isStandalone } from "./AdminPushToggle";
 import { roleColor } from "@/lib/roleColors";
@@ -130,7 +131,7 @@ const FILTERS = ['all', 'pending', 'approved', 'invited', 'signed_up', 'declined
 const STANDARD_NOTE = 'Founding before launch';
 
 // The dashboard's views, in tab order, with their labels.
-const VIEWS = { applications: 'Applications', recap: 'Recap', insights: 'Insights', moderation: 'Moderation', organisations: 'Agencies' } as const;
+const VIEWS = { applications: 'Applications', recap: 'Recap', insights: 'Insights', moderation: 'Moderation', organisations: 'Agencies', referrals: 'Referrals' } as const;
 
 export default function AdminDashboard() {
     const [isAuthenticated, setIsAuthenticated] = useState(false);
@@ -894,6 +895,7 @@ export default function AdminDashboard() {
                 {view === 'recap' && <RecapView applications={applications} />}
                 {insightsOpened && <div hidden={view !== 'insights'}><InsightsView /></div>}
                 {view === 'organisations' && <OrganisationsView />}
+                {view === 'referrals' && <ReferralRewardsView />}
                 {view === 'moderation' && <ModerationView endpoint="/api/admin/moderation" reports={reports} onChange={setReports} loadError={reportsError} />}
 
                 {view === 'applications' && (<>
