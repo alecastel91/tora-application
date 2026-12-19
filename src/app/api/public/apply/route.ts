@@ -27,8 +27,9 @@ import { checkLimit, clientIp, recordEvent } from "@/lib/security";
  *   M3. Column whitelist. Only the fields the form sends are written; anything
  *       else in the body is dropped rather than passed through to the table.
  *   M4. Attribution must never cost an application: if the insert fails and
- *       the payload carried `attribution` or `referral_code`, retry once without them. Losing a
- *       campaign label is acceptable; losing the applicant is not.
+ *       the payload carried `attribution`, `referral_code`, `language` or
+ *       `promoter_kind`, retry once without them. Losing a campaign label (or
+ *       the radio flag, fixable in /admin) is acceptable; losing the applicant is not.
  *   M5. Honest status codes. 200 only when a row was really written, so the
  *       form can trust the answer and show the error state when it must.
  *   M6. Never leaks internals to the client: errors are logged server-side and
@@ -51,7 +52,7 @@ const ALLOWED = [
   "phone_number", "role", "first_name", "last_name", "profile_name", "email",
   "zone", "country", "city", "genres", "instagram", "resident_advisor",
   "soundcloud", "agency_name", "website", "linkedin", "venue_capacity",
-  "attribution", "referral_code", "language",
+  "attribution", "referral_code", "language", "promoter_kind",
 ] as const;
 
 export async function POST(request: Request) {
@@ -93,10 +94,10 @@ export async function POST(request: Request) {
   if (!error) return NextResponse.json({ ok: true });
 
   // M4 — one more go without the campaign label.
-  if (row.attribution !== undefined || row.referral_code !== undefined || row.language !== undefined) {
+  if (row.attribution !== undefined || row.referral_code !== undefined || row.language !== undefined || row.promoter_kind !== undefined) {
     console.error("[public/apply] insert failed, retrying without attribution:", error.message);
-    const { attribution: _a, referral_code: _r, language: _l, ...withoutExtras } = row;
-    void _a; void _r; void _l;
+    const { attribution: _a, referral_code: _r, language: _l, promoter_kind: _k, ...withoutExtras } = row;
+    void _a; void _r; void _l; void _k;
     const retry = await supabase.from(table).insert([withoutExtras]);
     if (!retry.error) return NextResponse.json({ ok: true, attributionDropped: true });
     console.error("[public/apply] retry failed:", retry.error.message);

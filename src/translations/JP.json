@@ -15,6 +15,8 @@
   "artist_name": "アーティスト名",
   "promoter_event_name": "プロモーター/イベント名",
   "venue_name": "ヴェニュー名",
+  "radio_station_check": "ラジオ局として登録する",
+  "radio_station_name": "ラジオ局名",
   "agent_name": "エージェント名または事務所名",
   "profile_name_hint": "これがプロフィールの表示名になります",
   "agent_name_hint": "事務所名は後ほど別途お伺いします",

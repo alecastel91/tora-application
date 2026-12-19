@@ -24,8 +24,9 @@ import { sendInvitationEmail, sendAddProfileApprovedEmail } from '@/lib/invitati
  *
  * Session-gated by src/proxy.ts (/api/admin/:path*).
  *
- * Body:  { env: 'production' | 'test', items: [{ id, couponPackage?, accessLevel? }] }
+ * Body:  { env: 'production' | 'test', items: [{ id, couponPackage?, accessLevel?, radio? }] }
  *        accessLevel: 'FULL' for a founder exception; anything else = PROFILE_ONLY (pre-launch).
+ *        radio: the admin's radio-station tick (true/false); absent = the row's own promoter_kind.
  * Reply: { results: [{ id, name, email, status: 'invited'|'invited_email_failed'|'skipped'|'failed', code?, error? }] }
  */
 
@@ -54,6 +55,7 @@ type Row = {
   linkedin: string | null;
   agency_name: string | null;
   venue_capacity: string | null;
+  promoter_kind?: string | null;
   referral_code?: string | null;
   language?: string | null;
   existing_user_id: string | null;
@@ -87,7 +89,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Server misconfigured: BACKEND_API_URL or INVITATION_API_KEY missing' }, { status: 500 });
   }
 
-  let body: { env?: string; items?: { id: string; couponPackage?: string; accessLevel?: string }[] };
+  let body: { env?: string; items?: { id: string; couponPackage?: string; accessLevel?: string; radio?: boolean }[] };
   try {
     body = await request.json();
   } catch {
@@ -134,6 +136,10 @@ export async function POST(request: Request) {
     const code = makeCode();
     const couponPackage = (item.couponPackage || 'STANDARD').toUpperCase();
     const accessLevel = row.application_type === 'ADD_PROFILE' ? undefined : item.accessLevel === 'FULL' ? 'FULL' : 'PROFILE_ONLY';
+    // A radio station joins as a Promoter of kind RADIO, even from a Venue row.
+    const radio = typeof item.radio === 'boolean' ? item.radio : row.promoter_kind === 'RADIO';
+    const role = radio && (row.role === 'Promoter' || row.role === 'Venue') ? 'Promoter' : row.role;
+    const promoterKind = role === 'Promoter' && radio ? 'RADIO' : undefined;
 
     try {
       // 1. Invitation record on the backend
@@ -152,7 +158,8 @@ export async function POST(request: Request) {
           firstName: row.first_name,
           lastName: row.last_name,
           profileName: row.profile_name,
-          role: row.role,
+          role,
+          promoterKind,
           phone: row.phone_number,
           zone: row.zone,
           country: row.country,
@@ -164,7 +171,7 @@ export async function POST(request: Request) {
           website: row.website,
           linkedin: row.linkedin,
           agencyName: row.agency_name,
-          venueCapacity: row.venue_capacity,
+          venueCapacity: promoterKind ? undefined : row.venue_capacity,
         }),
       });
       if (!createRes.ok) {
@@ -194,14 +201,14 @@ export async function POST(request: Request) {
         ? await sendAddProfileApprovedEmail({
             firstName: row.first_name || row.profile_name || '',
             email: row.email,
-            role: row.role,
+            role,
             profileName: row.profile_name || '',
             lang: row.language,
           })
         : await sendInvitationEmail({
             firstName: row.profile_name || row.first_name || '',
             email: row.email,
-            role: row.role,
+            role,
             couponCode: code,
             couponPackage: grantedPackage,
             accessLevel: grantedAccess,

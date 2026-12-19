@@ -18,6 +18,8 @@ export type Release = {
 export type PublicProfile = {
   slug: string;
   role: string;
+  // 'RADIO' on a radio station (a PROMOTER of that kind); PERSON / BRAND otherwise.
+  promoterKind?: string | null;
   name: string;
   pronouns: string | null;
   verified: boolean;
@@ -45,6 +47,10 @@ export type PublicProfile = {
   photos: string[];
   updatedAt: string;
 };
+
+/** A radio station is a PROMOTER of kind RADIO, never a role of its own. */
+export const isRadioStation = (p: Pick<PublicProfile, "role" | "promoterKind">) =>
+  p.role === "PROMOTER" && p.promoterKind === "RADIO";
 
 export const SITE = "https://www.torahub.io";
 export const APP_URL = process.env.NEXT_PUBLIC_APP_URL || "https://app.torahub.io";

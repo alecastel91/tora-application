@@ -6,7 +6,7 @@ import { ROLE_COLORS } from "@/lib/roleColors";
 import type { ReactNode } from "react";
 import {
   APP_URL, SITE, STORE_LABEL,
-  applyHref, cardPath, cleanSlug, fetchPublicProfile, pressKitHref, raProfileUrl, safeHttpUrl,
+  applyHref, cardPath, cleanSlug, fetchPublicProfile, isRadioStation, pressKitHref, raProfileUrl, safeHttpUrl,
   type PublicProfile,
 } from "@/lib/publicProfile";
 import { CopyLinkButton, FullBio, GenreList, SetsGrid, ShowFirst, VideosGrid } from "./_components/players";
@@ -43,7 +43,8 @@ async function load(raw: string): Promise<PublicProfile> {
 }
 
 const place = (p: { city: string | null; country: string | null }) => [p.city, p.country].filter(Boolean).join(", ");
-const roleLabel = (role: string) => role.charAt(0) + role.slice(1).toLowerCase();
+const roleLabel = (p: PublicProfile) =>
+  isRadioStation(p) ? "Radio station" : p.role.charAt(0) + p.role.slice(1).toLowerCase();
 // Role dot colours = the app's (tora-app utils/roles.js); the button each role's page offers.
 const ROLE = {
   ARTIST: { label: "artist", color: ROLE_COLORS.ARTIST, cta: "book" },
@@ -59,7 +60,7 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const p = await load((await params).slug);
   const url = `${SITE}/@${p.slug}`;
   const where = place(p);
-  const lead = [roleLabel(p.role), where && `from ${where}`].filter(Boolean).join(" ");
+  const lead = [roleLabel(p), where && `from ${where}`].filter(Boolean).join(" ");
   const description = [
     `${lead}${p.genres.length ? ` · ${p.genres.slice(0, 3).join(", ")}` : ""}.`,
     p.bio || p.bioLong ? (p.bio || p.bioLong)!.replace(/\s+/g, " ").slice(0, 150) : "Verified on TORA.",
@@ -162,7 +163,7 @@ export default async function PublicProfilePage({ params }: Params) {
   // Search engines get the same facts the page shows, nothing more.
   const jsonLd = {
     "@context": "https://schema.org",
-    "@type": p.role === "VENUE" ? "MusicVenue" : p.role === "PROMOTER" ? "Organization" : "Person",
+    "@type": p.role === "VENUE" ? "MusicVenue" : isRadioStation(p) ? "RadioStation" : p.role === "PROMOTER" ? "Organization" : "Person",
     name: p.name,
     url,
     image: p.photo || undefined,
@@ -179,7 +180,7 @@ export default async function PublicProfilePage({ params }: Params) {
     <div className="flex flex-col gap-2.5">
       <div className="pp-label flex items-center gap-2 font-[family-name:var(--font-space-grotesk)] text-[11px] uppercase tracking-[0.16em] text-[#B9B9C6]">
         <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: role.color }} aria-hidden="true" />
-        <T k={role.label} />{where && ` · ${where}`}
+        <T k={isRadioStation(p) ? "radio" : role.label} />{where && ` · ${where}`}
       </div>
       <div className="flex items-center gap-2.5">
         <h1 className="m-0 font-[family-name:var(--font-space-grotesk)] text-[38px] font-bold leading-none tracking-[-0.01em] text-[#F4F4F6] md:text-[44px]">{p.name}</h1>

@@ -76,6 +76,8 @@ export interface Application {
     website: string | null;
     linkedin: string | null;
     venue_capacity: string | null;
+    // 'RADIO' = a radio station: joins as a Promoter of that kind (picked under Venue on the form).
+    promoter_kind?: string | null;
     existing_user_id: string | null;
     referral_code?: string | null;
     language?: string | null;
@@ -155,6 +157,11 @@ export default function AdminDashboard() {
     // Pre-launch: invitations are PROFILE_ONLY unless ticked as a founder exception (friends).
     const [fullAccess, setFullAccess] = useState<Record<string, boolean>>({});
     const accessFor = (id: string) => (fullAccess[id] ? 'FULL' : 'PROFILE_ONLY');
+    // Radio station: the applicant's own tick, unless the admin changed it on the row.
+    const [radioOverride, setRadioOverride] = useState<Record<string, boolean>>({});
+    const isRadio = (a: Application) =>
+        (a.role === 'Promoter' || a.role === 'Venue') && (radioOverride[a.id] ?? a.promoter_kind === 'RADIO');
+    const inviteRole = (a: Application) => (isRadio(a) ? 'Promoter' : a.role);
     const [view, setView] = useState<keyof typeof VIEWS>('applications');
     // Insights stays mounted once opened, so its numbers and open lists survive a tab switch.
     const [insightsOpened, setInsightsOpened] = useState(false);
@@ -522,7 +529,8 @@ export default function AdminDashboard() {
                     firstName: application.first_name,
                     lastName: application.last_name,
                     profileName: application.profile_name,
-                    role: application.role,
+                    role: inviteRole(application),
+                    promoterKind: isRadio(application) ? 'RADIO' : undefined,
                     phone: application.phone_number,
                     zone: application.zone,
                     country: application.country,
@@ -534,7 +542,7 @@ export default function AdminDashboard() {
                     website: application.website,
                     linkedin: application.linkedin,
                     agencyName: application.agency_name,
-                    venueCapacity: application.venue_capacity
+                    venueCapacity: isRadio(application) ? undefined : application.venue_capacity
                 })
             });
 
@@ -571,7 +579,7 @@ export default function AdminDashboard() {
                     body: JSON.stringify({
                         firstName: application.first_name || application.profile_name,
                         email: application.email,
-                        role: application.role,
+                        role: inviteRole(application),
                         profileName: application.profile_name,
                         language: application.language,
                     }),
@@ -599,7 +607,7 @@ export default function AdminDashboard() {
                         body: JSON.stringify({
                             firstName: application.profile_name || application.first_name,
                             email: application.email,
-                            role: application.role,
+                            role: inviteRole(application),
                             couponCode: couponCode,
                             couponPackage: grantedPackage,
                             accessLevel: grantedAccess,
@@ -665,7 +673,7 @@ export default function AdminDashboard() {
         )) return;
 
         setBulk({ running: true, total: approved.length, results: [] });
-        const queue = approved.map(a => ({ id: a.id, couponPackage: invitationPackages[a.id] || 'STANDARD', accessLevel: a.application_type === 'ADD_PROFILE' ? undefined : accessFor(a.id) }));
+        const queue = approved.map(a => ({ id: a.id, couponPackage: invitationPackages[a.id] || 'STANDARD', accessLevel: a.application_type === 'ADD_PROFILE' ? undefined : accessFor(a.id), radio: isRadio(a) }));
 
         for (let i = 0; i < queue.length; i += BULK_BATCH) {
             const items = queue.slice(i, i + BULK_BATCH);
@@ -1107,6 +1115,11 @@ export default function AdminDashboard() {
                                             >
                                                 {app.role}
                                             </span>
+                                            {isRadio(app) && (
+                                                <span className="px-2 py-1 rounded text-xs uppercase font-semibold bg-amber-400/15 text-amber-300 border border-amber-400/30">
+                                                    Radio station
+                                                </span>
+                                            )}
                                             <span className={`px-2 py-1 rounded text-xs uppercase ${getStatusColor(app.status || 'PENDING')}`}>
                                                 {app.status || 'PENDING'}
                                             </span>
@@ -1268,6 +1281,16 @@ export default function AdminDashboard() {
                                                             onChange={(e) => setFullAccess(prev => ({ ...prev, [app.id]: e.target.checked }))}
                                                         />
                                                         Full access now (friend)
+                                                    </label>
+                                                )}
+                                                {(app.role === 'Promoter' || app.role === 'Venue') && (
+                                                    <label className="flex cursor-pointer items-center gap-2 text-xs text-white/60" title="Joins as a Promoter of kind radio station">
+                                                        <input
+                                                            type="checkbox"
+                                                            checked={isRadio(app)}
+                                                            onChange={(e) => setRadioOverride(prev => ({ ...prev, [app.id]: e.target.checked }))}
+                                                        />
+                                                        Radio station
                                                     </label>
                                                 )}
                                                 <button

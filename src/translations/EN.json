@@ -15,6 +15,8 @@
   "artist_name": "Artist name",
   "promoter_event_name": "Promoter / Event name",
   "venue_name": "Venue name",
+  "radio_station_check": "We're a radio station",
+  "radio_station_name": "Radio station name",
   "agent_name": "Agent or agency name",
   "profile_name_hint": "This will be the name of your profile",
   "agent_name_hint": "Your agency name is collected later, either way",

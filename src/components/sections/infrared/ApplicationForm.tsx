@@ -274,6 +274,9 @@ export function ApplicationForm({ onSubmit, onStepChange }: ApplicationFormProps
     const [agencyName, setAgencyName] = useState("");
     const [linkedin, setLinkedin] = useState("");
     const [venueCapacity, setVenueCapacity] = useState("");
+    // A radio station applies under Venue but joins as a Promoter of kind RADIO
+    // (not a fifth role; the app's promoterKind, decided 2026-12-19).
+    const [radioStation, setRadioStation] = useState(false);
     const [website, setWebsite] = useState("");
     const [acceptedPrivacy, setAcceptedPrivacy] = useState(false);
     const [hydrated, setHydrated] = useState(false);
@@ -311,6 +314,7 @@ export function ApplicationForm({ onSubmit, onStepChange }: ApplicationFormProps
                 if (d.agencyName) setAgencyName(d.agencyName);
                 if (d.linkedin) setLinkedin(d.linkedin);
                 if (d.venueCapacity) setVenueCapacity(d.venueCapacity);
+                if (d.radioStation) setRadioStation(true);
                 if (d.website) setWebsite(d.website);
                 if (d.acceptedPrivacy) setAcceptedPrivacy(true);
             }
@@ -324,13 +328,16 @@ export function ApplicationForm({ onSubmit, onStepChange }: ApplicationFormProps
         step, role, countryCode, phoneNumber, firstName, lastName, profileName,
         email, confirmEmail, zone, country, city, genres, otherGenre, otherGenres,
         instagram, residentAdvisor, soundcloud, agencyName, linkedin, venueCapacity,
-        website, acceptedPrivacy,
+        radioStation, website, acceptedPrivacy,
     });
     useEffect(() => {
         if (!hydrated) return; // don't overwrite the saved draft before it's restored
         // Stamp each save with a time so restore can drop drafts older than the max age.
         try { localStorage.setItem(DRAFT_KEY, JSON.stringify({ t: Date.now(), v: draftSnapshot })); } catch { /* storage unavailable — non-fatal */ }
     }, [hydrated, draftSnapshot]);
+
+    const isRadio = role === 'Venue' && radioStation;
+    const submitRole = isRadio ? 'Promoter' : role;
 
     // Notify parent component when step changes
     useEffect(() => {
@@ -472,7 +479,7 @@ export function ApplicationForm({ onSubmit, onStepChange }: ApplicationFormProps
                     //       a visible message and can press submit again.
                     const applicationRow = {
                             phone_number: `${countryCode} ${phoneNumber}`,
-                            role,
+                            role: submitRole,
                             first_name: firstName,
                             last_name: lastName,
                             profile_name: profileName,
@@ -487,7 +494,10 @@ export function ApplicationForm({ onSubmit, onStepChange }: ApplicationFormProps
                             agency_name: agencyName || null,
                             website: website || null,
                             linkedin: linkedin || null,
-                            venue_capacity: venueCapacity || null,
+                            venue_capacity: isRadio ? null : venueCapacity || null,
+                            // Only sent for a radio, so every other application keeps
+                            // the exact insert it had before the column existed.
+                            ...(isRadio ? { promoter_kind: 'RADIO' } : {}),
                             // ACCEPTANCE CRITERIA (attribution on the insert)
                             //   E1. One extra nullable column on the SAME insert
                             //       that already happens. No new request, no new
@@ -551,7 +561,7 @@ export function ApplicationForm({ onSubmit, onStepChange }: ApplicationFormProps
                             body: JSON.stringify({
                                 firstName,
                                 email: cleanEmail,
-                                role,
+                                role: submitRole,
                                 language: normLang(language),
                             }),
                         })
@@ -806,7 +816,7 @@ export function ApplicationForm({ onSubmit, onStepChange }: ApplicationFormProps
                                             variants={itemVariants}
                                             whileHover={{ scale: 1.02, backgroundColor: "rgba(255,255,255,0.08)" }}
                                             whileTap={{ scale: 0.98 }}
-                                            onClick={() => { setRole(r); nextStep(); }}
+                                            onClick={() => { setRole(r); if (r !== 'Venue') setRadioStation(false); nextStep(); }}
                                             className={`w-full px-6 py-4 border text-center transition-all uppercase text-xs md:text-sm font-semibold tracking-wide font-tech ${role === r
                                                 ? "bg-infrared text-white border-infrared"
                                                 : "bg-white/5 border-white/30 hover:border-infrared text-white hover:text-white"
@@ -878,7 +888,7 @@ export function ApplicationForm({ onSubmit, onStepChange }: ApplicationFormProps
                                             placeholder={
                                                 role === 'Artist' ? t('artist_name') :
                                                 role === 'Promoter' ? t('promoter_event_name') :
-                                                role === 'Venue' ? t('venue_name') :
+                                                role === 'Venue' ? t(isRadio ? 'radio_station_name' : 'venue_name') :
                                                 t('agent_name')
                                             }
                                             required
@@ -888,6 +898,17 @@ export function ApplicationForm({ onSubmit, onStepChange }: ApplicationFormProps
                                         />
                                         <p className="text-white/40 text-xs tracking-wide text-center mt-2">{t('profile_name_hint')}</p>
                                         {role === 'Agent' && <p className="text-white/40 text-xs tracking-wide text-center mt-1">{t('agent_name_hint')}</p>}
+                                        {role === 'Venue' && (
+                                            <label className="flex items-center justify-center gap-3 text-white/60 text-xs md:text-sm cursor-pointer" style={{ fontFamily: 'var(--font-space-grotesk), var(--font-rajdhani), sans-serif' }}>
+                                                <input
+                                                    type="checkbox"
+                                                    checked={radioStation}
+                                                    onChange={(e) => setRadioStation(e.target.checked)}
+                                                    className="w-4 h-4 accent-infrared cursor-pointer"
+                                                />
+                                                {t('radio_station_check')}
+                                            </label>
+                                        )}
                                     </div>
                                     <div className="flex space-x-4 w-full justify-center">
                                         <InfraredButton type="button" variant="secondary" onClick={prevStep} className="px-6 py-3">{t('back')}</InfraredButton>
@@ -1226,8 +1247,8 @@ export function ApplicationForm({ onSubmit, onStepChange }: ApplicationFormProps
                                         >
                                             {role === 'Artist' && t('social_music_profiles_artist')}
                                             {role === 'Agent' && t('instagram_agency_details_agent')}
-                                            {role === 'Venue' && t('instagram_venue_details_venue')}
-                                            {role === 'Promoter' && t('instagram_additional_info_promoter')}
+                                            {submitRole === 'Venue' && t('instagram_venue_details_venue')}
+                                            {submitRole === 'Promoter' && t('instagram_additional_info_promoter')}
                                         </motion.p>
                                         <div className="relative w-full">
                                             <div className="absolute left-0 top-0 bottom-0 flex items-center pl-4 pointer-events-none z-10">
@@ -1250,8 +1271,8 @@ export function ApplicationForm({ onSubmit, onStepChange }: ApplicationFormProps
                                                 className="text-left text-xs text-white/40 tracking-wide leading-relaxed"
                                                 style={{ marginTop: '-16px' }}
                                             >
-                                                {role === 'Venue' ? t('instagram_notice_venue')
-                                                    : role === 'Promoter' ? t('instagram_notice_promoter')
+                                                {submitRole === 'Venue' ? t('instagram_notice_venue')
+                                                    : submitRole === 'Promoter' ? t('instagram_notice_promoter')
                                                     : t('instagram_verification_notice')}
                                             </motion.p>
                                         )}
@@ -1325,10 +1346,10 @@ export function ApplicationForm({ onSubmit, onStepChange }: ApplicationFormProps
                                             </>
                                         )}
 
-                                        {/* Venue: Capacity + Website */}
+                                        {/* Venue: Capacity + Website (a radio has no capacity) */}
                                         {role === 'Venue' && (
                                             <>
-                                                <InfraredInput
+                                                {!isRadio && <InfraredInput
                                                     label=""
                                                     type="text"
                                                     inputMode="numeric"
@@ -1341,7 +1362,7 @@ export function ApplicationForm({ onSubmit, onStepChange }: ApplicationFormProps
                                                         setVenueCapacity(val);
                                                     }}
                                                     className="text-center text-sm md:text-base py-5 font-tech"
-                                                />
+                                                />}
                                                 <InfraredInput
                                                     label=""
                                                     placeholder={t('website_optional')}
