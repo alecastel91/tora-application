@@ -17,7 +17,7 @@
   "venue_name": "베뉴 이름",
   "radio_station_check": "라디오 방송국입니다",
   "radio_station_name": "라디오 방송국 이름",
-  "radio_station_note": "TORA에서 라디오 방송국은 프로모터로 등록됩니다. 프로필은 프로모터가 되며 '라디오 방송국'으로 표시됩니다",
+  "radio_station_note": "TORA에서는 라디오 방송국 프로필이 프로모터로 등록되며 '라디오 방송국'으로 표시됩니다",
   "promoter_kind_label": "구분",
   "promoter_kind_person": "프로모터(개인)",
   "promoter_kind_brand": "파티 브랜드",

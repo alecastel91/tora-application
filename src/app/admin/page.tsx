@@ -1114,7 +1114,7 @@ export default function AdminDashboard() {
                                 <div className="flex flex-col md:flex-row md:items-start md:justify-between gap-4">
                                     {/* Left: Application Details */}
                                     <div className="flex-1 space-y-2">
-                                        <div className="flex items-center gap-3">
+                                        <div className="flex flex-wrap items-center gap-3">
                                             <h3
                                                 className="text-white text-2xl font-bold uppercase tracking-wide"
                                                 style={{ fontFamily: 'var(--font-rajdhani), sans-serif' }}
@@ -1132,11 +1132,11 @@ export default function AdminDashboard() {
                                                 {app.role}
                                             </span>
                                             {isRadio(app) ? (
-                                                <span className="px-2 py-1 rounded text-xs uppercase font-semibold bg-amber-400/15 text-amber-300 border border-amber-400/30">
+                                                <span className="whitespace-nowrap px-2 py-1 rounded text-xs uppercase font-semibold bg-amber-400/15 text-amber-300 border border-amber-400/30">
                                                     Radio station
                                                 </span>
                                             ) : app.role === 'Promoter' && PROMOTER_KIND_LABELS[app.promoter_kind || ''] && (
-                                                <span className="px-2 py-1 rounded text-xs uppercase bg-white/5 text-white/60 border border-white/15">
+                                                <span className="whitespace-nowrap px-2 py-1 rounded text-xs uppercase bg-white/5 text-white/60 border border-white/15">
                                                     {PROMOTER_KIND_LABELS[app.promoter_kind || '']}
                                                 </span>
                                             )}
@@ -1311,9 +1311,9 @@ export default function AdminDashboard() {
                                                         className="px-3 py-2 bg-white/5 border border-white/10 rounded text-white text-sm focus:outline-none focus:border-blue-500/50 appearance-none cursor-pointer"
                                                         style={{ fontFamily: 'var(--font-rajdhani), sans-serif' }}
                                                     >
-                                                        <option value="" className="bg-black text-white">TYPE NOT SET</option>
+                                                        <option value="" className="bg-black text-white">TYPE: NOT SET</option>
                                                         {Object.entries(PROMOTER_KIND_LABELS).map(([k, label]) => (
-                                                            <option key={k} value={k} className="bg-black text-white">{label.toUpperCase()}</option>
+                                                            <option key={k} value={k} className="bg-black text-white">{`TYPE: ${label.toUpperCase()}`}</option>
                                                         ))}
                                                     </select>
                                                 )}
