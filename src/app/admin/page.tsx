@@ -26,6 +26,9 @@ import { TORALoader } from "@/components/ui/TORALoader";
 const envMode = process.env.NEXT_PUBLIC_ENV_MODE || 'production';
 
 // Backend refusal codes for POST /waitlist/:id/remind, as admin alerts.
+// The app's promoterKind values, as the admin shows them.
+const PROMOTER_KIND_LABELS: Record<string, string> = { PERSON: 'Person', BRAND: 'Party brand', RADIO: 'Radio station' };
+
 const REMIND_ERRORS: Record<string, string> = {
     SIGNED_UP: 'They have already signed up.',
     REMINDERS_DONE: 'All 3 reminders have been sent.',
@@ -76,7 +79,8 @@ export interface Application {
     website: string | null;
     linkedin: string | null;
     venue_capacity: string | null;
-    // 'RADIO' = a radio station: joins as a Promoter of that kind (picked under Venue on the form).
+    // Promoters: PERSON | BRAND | RADIO. A Venue row with RADIO is a radio that
+    // applied under Venue: it joins as a Promoter of kind RADIO.
     promoter_kind?: string | null;
     existing_user_id: string | null;
     referral_code?: string | null;
@@ -157,10 +161,11 @@ export default function AdminDashboard() {
     // Pre-launch: invitations are PROFILE_ONLY unless ticked as a founder exception (friends).
     const [fullAccess, setFullAccess] = useState<Record<string, boolean>>({});
     const accessFor = (id: string) => (fullAccess[id] ? 'FULL' : 'PROFILE_ONLY');
-    // Radio station: the applicant's tick on the form, or the admin's on the row (saved on the row).
+    // Promoter kind: the applicant's choice on the form, or the admin's on the row (saved on the row).
     const isRadio = (a: Application) => (a.role === 'Promoter' || a.role === 'Venue') && a.promoter_kind === 'RADIO';
-    const [savingRadioId, setSavingRadioId] = useState<string | null>(null);
+    const [savingKindId, setSavingKindId] = useState<string | null>(null);
     const inviteRole = (a: Application) => (isRadio(a) ? 'Promoter' : a.role);
+    const inviteKind = (a: Application) => (inviteRole(a) === 'Promoter' ? a.promoter_kind || undefined : undefined);
     const [view, setView] = useState<keyof typeof VIEWS>('applications');
     // Insights stays mounted once opened, so its numbers and open lists survive a tab switch.
     const [insightsOpened, setInsightsOpened] = useState(false);
@@ -315,15 +320,15 @@ export default function AdminDashboard() {
         return data.row;
     };
 
-    const handleRadioToggle = async (application: Application, radio: boolean) => {
-        setSavingRadioId(application.id);
+    const handlePromoterKind = async (application: Application, kind: string | null) => {
+        setSavingKindId(application.id);
         try {
-            const row = await patchWaitlistRow(application.id, { promoter_kind: radio ? 'RADIO' : null });
+            const row = await patchWaitlistRow(application.id, { promoter_kind: kind });
             setApplications(prev => prev.map(a => (a.id === application.id ? { ...a, ...row } : a)));
         } catch (e) {
-            alert(`Could not save the radio station setting: ${e instanceof Error ? e.message : String(e)}`);
+            alert(`Could not save the promoter type: ${e instanceof Error ? e.message : String(e)}`);
         } finally {
-            setSavingRadioId(null);
+            setSavingKindId(null);
         }
     };
 
@@ -541,7 +546,7 @@ export default function AdminDashboard() {
                     lastName: application.last_name,
                     profileName: application.profile_name,
                     role: inviteRole(application),
-                    promoterKind: isRadio(application) ? 'RADIO' : undefined,
+                    promoterKind: inviteKind(application),
                     phone: application.phone_number,
                     zone: application.zone,
                     country: application.country,
@@ -1126,9 +1131,13 @@ export default function AdminDashboard() {
                                             >
                                                 {app.role}
                                             </span>
-                                            {isRadio(app) && (
+                                            {isRadio(app) ? (
                                                 <span className="px-2 py-1 rounded text-xs uppercase font-semibold bg-amber-400/15 text-amber-300 border border-amber-400/30">
                                                     Radio station
+                                                </span>
+                                            ) : app.role === 'Promoter' && PROMOTER_KIND_LABELS[app.promoter_kind || ''] && (
+                                                <span className="px-2 py-1 rounded text-xs uppercase bg-white/5 text-white/60 border border-white/15">
+                                                    {PROMOTER_KIND_LABELS[app.promoter_kind || '']}
                                                 </span>
                                             )}
                                             <span className={`px-2 py-1 rounded text-xs uppercase ${getStatusColor(app.status || 'PENDING')}`}>
@@ -1294,13 +1303,27 @@ export default function AdminDashboard() {
                                                         Full access now (friend)
                                                     </label>
                                                 )}
-                                                {(app.role === 'Promoter' || app.role === 'Venue') && (
+                                                {app.role === 'Promoter' && (
+                                                    <select
+                                                        value={app.promoter_kind || ''}
+                                                        disabled={savingKindId === app.id}
+                                                        onChange={(e) => handlePromoterKind(app, e.target.value || null)}
+                                                        className="px-3 py-2 bg-white/5 border border-white/10 rounded text-white text-sm focus:outline-none focus:border-blue-500/50 appearance-none cursor-pointer"
+                                                        style={{ fontFamily: 'var(--font-rajdhani), sans-serif' }}
+                                                    >
+                                                        <option value="" className="bg-black text-white">TYPE NOT SET</option>
+                                                        {Object.entries(PROMOTER_KIND_LABELS).map(([k, label]) => (
+                                                            <option key={k} value={k} className="bg-black text-white">{label.toUpperCase()}</option>
+                                                        ))}
+                                                    </select>
+                                                )}
+                                                {app.role === 'Venue' && (
                                                     <label className="flex cursor-pointer items-center gap-2 text-xs text-white/60" title="Joins as a Promoter of kind radio station">
                                                         <input
                                                             type="checkbox"
                                                             checked={isRadio(app)}
-                                                            disabled={savingRadioId === app.id}
-                                                            onChange={(e) => handleRadioToggle(app, e.target.checked)}
+                                                            disabled={savingKindId === app.id}
+                                                            onChange={(e) => handlePromoterKind(app, e.target.checked ? 'RADIO' : null)}
                                                         />
                                                         Radio station
                                                     </label>

@@ -135,10 +135,10 @@ export async function POST(request: Request) {
     const code = makeCode();
     const couponPackage = (item.couponPackage || 'STANDARD').toUpperCase();
     const accessLevel = row.application_type === 'ADD_PROFILE' ? undefined : item.accessLevel === 'FULL' ? 'FULL' : 'PROFILE_ONLY';
-    // A radio station (the row's promoter_kind) joins as a Promoter of kind RADIO, even from a Venue row.
+    // Promoters carry their kind; a radio that applied under Venue joins as a Promoter of kind RADIO.
     const radio = row.promoter_kind === 'RADIO' && (row.role === 'Promoter' || row.role === 'Venue');
     const role = radio ? 'Promoter' : row.role;
-    const promoterKind = radio ? 'RADIO' : undefined;
+    const promoterKind = role === 'Promoter' ? row.promoter_kind || undefined : undefined;
 
     try {
       // 1. Invitation record on the backend
@@ -170,7 +170,7 @@ export async function POST(request: Request) {
           website: row.website,
           linkedin: row.linkedin,
           agencyName: row.agency_name,
-          venueCapacity: promoterKind ? undefined : row.venue_capacity,
+          venueCapacity: radio ? undefined : row.venue_capacity,
         }),
       });
       if (!createRes.ok) {
