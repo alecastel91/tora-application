@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useMemo, useDeferredValue } from "react";
+import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { RecapView } from "./RecapView";
 import { InsightsView } from "./InsightsView";
 import { ModerationView, fetchReports, type Report } from "./ModerationView";
@@ -9,11 +10,12 @@ import { ReferralRewardsView } from "./ReferralRewardsView";
 import { ArtistDraftsView, fetchDrafts, type ArtistDraft } from "./ArtistDraftsView";
 import { AdminPushToggle, isStandalone } from "./AdminPushToggle";
 import { roleColor } from "@/lib/roleColors";
+import { normLang } from "@/lib/langCode";
+import { timeAgo } from "./timeAgo";
 import {
     type RowAttribution, sourceKey, sourceLabel, campaignDetail, mediumLabel, referrerLabel,
     distinctSources, distinctCampaigns, matchesAttribution, DIRECT,
 } from "./attribution";
-import { motion } from "framer-motion";
 import Image from "next/image";
 import { GlassPanel } from "@/components/ui/GlassPanel";
 import { InfraredInput } from "@/components/ui/InfraredInput";
@@ -129,12 +131,42 @@ function addProfileAccountMatches(app: Application, all: Application[]): boolean
     );
 }
 
-// Status filters, in button order; ?filter= deep links pick one of them.
-const FILTERS = ['all', 'pending', 'approved', 'invited', 'signed_up', 'declined'];
+// Status tabs, in order; ?filter= deep links pick one of them.
+const FILTERS = ['pending', 'approved', 'invited', 'signed_up', 'declined', 'all'];
+const STATUS_LABELS: Record<string, string> = { PENDING: 'Pending', APPROVED: 'Approved', INVITED: 'Invited', SIGNED_UP: 'Signed up', DECLINED: 'Declined' };
+const filterLabel = (f: string) => (f === 'all' ? 'All' : STATUS_LABELS[f.toUpperCase()]);
+// A row with no status is a pending one: normalised once, as rows arrive.
+const withStatus = (r: Application): Application => ({ ...r, status: r.status || 'PENDING' });
 
 // Until launch the backend saves STANDARD as FOUNDING (and the email says
 // Founding). At launch, drop the note.
 const STANDARD_NOTE = 'Founding before launch';
+
+// Invitation packages, as the admin names them. INFLUENCER is shown as
+// Ambassador since 2026-12-17; the stored package stays INFLUENCER.
+const PACKAGE_LABELS: Record<string, string> = { FOUNDING: 'Founding', LAUNCH: 'Launch', STANDARD: 'Standard', INFLUENCER: 'Ambassador', ADMIN: 'Admin' };
+const packageOption = (k: string) => (k === 'STANDARD' ? `Standard (${STANDARD_NOTE})` : PACKAGE_LABELS[k]);
+
+// Shared class strings: list tags, detail chips, table cells.
+const TAG = 'whitespace-nowrap rounded border px-1.5 py-px text-[11px]';
+const CHIP = 'rounded-md border border-white/15 px-2 py-0.5';
+const TH = 'border-b border-white/[0.08] px-2.5 pb-2 font-semibold';
+const TD = 'border-b border-white/[0.08] px-2.5 py-2.5';
+
+const HEAD = { fontFamily: 'var(--font-rajdhani), sans-serif' };
+const BODY = { fontFamily: 'var(--font-space-grotesk), sans-serif' };
+
+const nameOf = (a: Application) => a.profile_name || `${a.first_name} ${a.last_name}`;
+const initials = (name: string) => name.trim().split(/\s+/).map(w => w[0] || '').join('').slice(0, 2).toUpperCase();
+const withHttp = (url: string) => (/^https?:\/\//i.test(url) ? url : `https://${url}`);
+
+// "ja" or the site's "JP" → "Japanese", "zh-Hant" → "Traditional Chinese".
+function languageName(code?: string | null): string | null | undefined {
+    if (!code) return code;
+    const app = normLang(code);
+    try { return new Intl.DisplayNames(['en'], { type: 'language' }).of(app) || app; } catch { return app; }
+}
+
 
 // The dashboard's views, in tab order, with their labels.
 const VIEWS = { applications: 'Applications', recap: 'Recap', insights: 'Insights', moderation: 'Moderation', organisations: 'Agencies', referrals: 'Referrals' } as const;
@@ -146,7 +178,17 @@ export default function AdminDashboard() {
     const [applications, setApplications] = useState<Application[]>([]);
     const [loading, setLoading] = useState(false);
     const [flashId, setFlashId] = useState<string | null>(null);
-    const [filter, setFilter] = useState("all");
+    const [filter, setFilter] = useState("pending");
+    // The row open in the detail panel (desktop) or sheet (phone), its "⋯" menu, and the phone view menu.
+    const [selectedId, setSelectedId] = useState<string | null>(null);
+    const [menuId, setMenuId] = useState<string | null>(null);
+    const menuOpen = useRef(false);
+    menuOpen.current = menuId !== null;
+    // One list is built: the table from md up, one-line rows below. From lg
+    // the detail sits beside the list (the same breakpoints as the CSS).
+    const isDesktop = useMediaQuery('(min-width: 768px)');
+    const isWide = useMediaQuery('(min-width: 1024px)');
+    const [phoneMenu, setPhoneMenu] = useState(false);
     const [roleFilter, setRoleFilter] = useState("all");
     const [searchQuery, setSearchQuery] = useState("");
     // ACCEPTANCE CRITERIA (campaign filters)
@@ -183,6 +225,27 @@ export default function AdminDashboard() {
         total: number;
         results: BulkResult[];
     } | null>(null);
+
+    const selectView = (v: keyof typeof VIEWS) => {
+        setView(v);
+        if (v === 'insights') setInsightsOpened(true);
+        setPhoneMenu(false);
+    };
+
+    // A click outside closes the row menu; Escape closes the menu, then the detail.
+    useEffect(() => {
+        const onDown = (e: MouseEvent) => {
+            if (!(e.target as Element | null)?.closest?.('[data-row-menu]')) setMenuId(null);
+        };
+        const onKey = (e: KeyboardEvent) => {
+            if (e.key !== 'Escape' || (e.target as Element | null)?.closest?.('input, select, textarea')) return;
+            if (menuOpen.current) setMenuId(null);
+            else { setSelectedId(null); setPhoneMenu(false); }
+        };
+        document.addEventListener('mousedown', onDown);
+        document.addEventListener('keydown', onKey);
+        return () => { document.removeEventListener('mousedown', onDown); document.removeEventListener('keydown', onKey); };
+    }, []);
 
     // TORA Admin notifications open /admin?filter=pending (or signed_up).
     useEffect(() => {
@@ -288,7 +351,7 @@ export default function AdminDashboard() {
             const res = await fetch(`/api/admin/waitlist?env=${envMode}`, { cache: 'no-store' });
             const data = await res.json();
             if (!res.ok) throw new Error(data?.error || `HTTP ${res.status}`);
-            if (seq === loadSeq.current) setApplications(data.rows || []);
+            if (seq === loadSeq.current) setApplications((data.rows || []).map(withStatus));
         } catch (err) {
             console.error('Error loading applications:', err);
         } finally {
@@ -305,6 +368,10 @@ export default function AdminDashboard() {
             setFlashId(next.id);
             setTimeout(() => setFlashId(f => (f === next.id ? null : f)), 2000);
         }
+        // When the row leaves this tab, the open detail follows along: the
+        // next row beside the list, or closed on a phone.
+        const leaves = filter !== 'all' && !!row?.status && row.status.toLowerCase() !== filter;
+        if (leaves) setSelectedId(s => (s !== id ? s : isWide ? next?.id ?? null : null));
         if (row) setApplications(prev => prev.map(a => (a.id === id ? { ...a, ...row } : a)));
         loadApplications({ quiet: true });
     };
@@ -333,7 +400,7 @@ export default function AdminDashboard() {
     };
 
     const handleApprove = async (application: Application) => {
-        const displayName = application.profile_name || `${application.first_name} ${application.last_name}`;
+        const displayName = nameOf(application);
         if (!confirm(`Approve ${displayName}?`)) return;
 
         try {
@@ -346,7 +413,7 @@ export default function AdminDashboard() {
     };
 
     const handleRemoveRow = async (application: Application) => {
-        const displayName = application.profile_name || `${application.first_name} ${application.last_name}`;
+        const displayName = nameOf(application);
         const ok = confirm(
             `Remove this waitlist row for ${displayName} (${application.email})?\n\n` +
             `This deletes ONLY this application row. The user account and any other rows for the same email are untouched.\n\n` +
@@ -366,6 +433,7 @@ export default function AdminDashboard() {
                 return;
             }
             setApplications(prev => prev.filter(a => a.id !== application.id));
+            setSelectedId(s => (s === application.id ? null : s));
             loadApplications({ quiet: true });
         } catch (err) {
             console.error('Remove row error:', err);
@@ -374,7 +442,7 @@ export default function AdminDashboard() {
     };
 
     const handleDeleteGdpr = async (application: Application) => {
-        const displayName = application.profile_name || `${application.first_name} ${application.last_name}`;
+        const displayName = nameOf(application);
         try {
             const dryRes = await fetch('/api/admin/delete-user', {
                 method: 'POST',
@@ -448,7 +516,7 @@ export default function AdminDashboard() {
     };
 
     const handleDecline = async (application: Application) => {
-        const displayName = application.profile_name || `${application.first_name} ${application.last_name}`;
+        const displayName = nameOf(application);
         if (!confirm(`Decline ${displayName}?`)) return;
 
         try {
@@ -482,8 +550,11 @@ export default function AdminDashboard() {
     };
 
     const handleSendInvitation = async (application: Application) => {
-        const displayName = application.profile_name || `${application.first_name} ${application.last_name}`;
-        if (!confirm(`Send invitation to ${displayName}?`)) return;
+        const displayName = nameOf(application);
+        const terms = application.application_type === 'ADD_PROFILE'
+            ? 'Adds a profile to their existing account.'
+            : `Package: ${packageOption(invitationPackages[application.id] || 'STANDARD')}\nAccess: ${fullAccess[application.id] ? 'full now (friend)' : 'profile only until launch'}`;
+        if (!confirm(`Send invitation to ${displayName}?\n\n${terms}\n\n(Change these in the row's details.)`)) return;
 
         try {
             // An ADD_PROFILE row whose account can't be matched to its own
@@ -684,7 +755,7 @@ export default function AdminDashboard() {
             (held > 0 ? `${held} unverified "Additional Profile" row(s) are held back — invite those one by one.\n` : '') +
             `Packages: ${breakdown}\n` +
             `Access: ${approved.filter(a => a.application_type !== 'ADD_PROFILE' && fullAccess[a.id]).length} full now (friends), the rest profile-only until launch\n` +
-            `(set each row's package dropdown first if it should not be STANDARD: ${STANDARD_NOTE})\n\n` +
+            `(set a row's package in its details first if it should not be STANDARD: ${STANDARD_NOTE})\n\n` +
             `Emails go out at roughly one per second. You can leave this page open and watch progress.`
         )) return;
 
@@ -724,69 +795,65 @@ export default function AdminDashboard() {
         await loadApplications({ quiet: true });
     };
 
-    const getStatusColor = (status: string) => {
-        switch (status) {
-            case 'PENDING': return 'bg-yellow-500/20 text-yellow-300';
-            case 'APPROVED': return 'bg-green-500/20 text-green-300';
-            case 'INVITED': return 'bg-blue-500/20 text-blue-300';
-            case 'SIGNED_UP': return 'bg-purple-500/20 text-purple-300';
-            case 'DECLINED': return 'bg-red-500/20 text-red-300';
-            default: return 'bg-gray-500/20 text-gray-300';
-        }
+    const canRemind = (a: Application) =>
+        envMode === 'production' && a.status === 'INVITED' && !!a.coupon_code
+        && a.application_type !== 'ADD_PROFILE' && (a.reminder_count ?? 0) < 3;
+    // The promoter type (or a Venue's radio tick) is set on approved rows, before the invitation goes out.
+    const kindEditable = (a: Application) => (a.role === 'Promoter' || a.role === 'Venue') && a.status === 'APPROVED';
+
+    // One main action per row; everything else sits in the "⋯" menu or the detail.
+    // panelLabel spells it out in the detail.
+    const primaryAction = (a: Application): { label: string; panelLabel: string; run: () => void; disabled?: boolean; quiet?: boolean } | null => {
+        if (a.status === 'PENDING') return { label: 'Approve', panelLabel: 'Approve', run: () => handleApprove(a) };
+        if (a.status === 'APPROVED') return { label: 'Invite', panelLabel: 'Send invitation', run: () => handleSendInvitation(a) };
+        if (canRemind(a)) return { label: 'Remind', panelLabel: 'Send reminder', run: () => handleRemind(a), disabled: remindingId !== null, quiet: true };
+        return null;
     };
 
-    const getRoleColor = roleColor;
 
-    const filteredApplications = applications.filter(app => {
-        // Filter by status
-        if (filter !== 'all' && app.status?.toLowerCase() !== filter) return false;
-
-        // Filter by role
-        if (roleFilter !== 'all' && app.role?.toLowerCase() !== roleFilter) return false;
-
+    // Role, campaign and search: everything but the status tab, so the tab
+    // counts follow them too. Typing in search filters a beat behind.
+    const query = useDeferredValue(searchQuery).toLowerCase();
+    const inTabs = useMemo(() => applications.filter(app =>
+        (roleFilter === 'all' || app.role?.toLowerCase() === roleFilter)
         // I3: campaign source / campaign, composed with the rest
-        if (!matchesAttribution(app.attribution, sourceFilter, campaignFilter)) return false;
-
-        // Search filter
-        if (searchQuery) {
-            const query = searchQuery.toLowerCase();
-            return (
-                app.profile_name?.toLowerCase().includes(query) ||
-                app.first_name?.toLowerCase().includes(query) ||
-                app.last_name?.toLowerCase().includes(query) ||
-                app.email?.toLowerCase().includes(query) ||
-                app.role?.toLowerCase().includes(query) ||
-                app.city?.toLowerCase().includes(query)
-            );
-        }
-
-        return true;
-    });
+        && matchesAttribution(app.attribution, sourceFilter, campaignFilter)
+        && (!query || [app.profile_name, app.first_name, app.last_name, app.email, app.role, app.city]
+            .some(v => v?.toLowerCase().includes(query)))
+    ), [applications, roleFilter, sourceFilter, campaignFilter, query]);
+    const filteredApplications = useMemo(
+        () => (filter === 'all' ? inTabs : inTabs.filter(app => app.status.toLowerCase() === filter)),
+        [inTabs, filter],
+    );
 
     // Artists an agent added wait for review like a pending application, so
     // they sit in the same list under the same filters. They carry no campaign,
     // so a source or campaign filter hides them.
-    const filteredDrafts = (drafts || []).filter((d) => {
-        if (filter !== 'all' && filter !== 'pending') return false;
+    const draftsInTabs = useMemo(() => (drafts || []).filter((d) => {
         if (roleFilter !== 'all' && roleFilter !== 'artist') return false;
         if (sourceFilter !== 'all' || campaignFilter !== 'all') return false;
-        if (!searchQuery) return true;
-        const query = searchQuery.toLowerCase();
+        if (!query) return true;
         return [d.profile.name, d.contact?.firstName, d.contact?.lastName, d.contact?.email, d.profile.city, d.createdBy?.name, d.createdBy?.agencyName, 'artist']
             .some((v) => v?.toLowerCase().includes(query));
-    });
+    }), [drafts, roleFilter, sourceFilter, campaignFilter, query]);
+    const filteredDrafts = filter === 'all' || filter === 'pending' ? draftsInTabs : [];
 
     // I1: derived from the loaded rows, so new campaigns appear on their own.
     const sourceOptions = distinctSources(applications);
     const campaignOptions = distinctCampaigns(applications);
 
-    const stats = {
-        total: applications.length,
-        pending: applications.filter(a => a.status === 'PENDING').length,
-        approved: applications.filter(a => a.status === 'APPROVED').length,
-        invited: applications.filter(a => a.status === 'INVITED').length,
-        signedUp: applications.filter(a => a.status === 'SIGNED_UP').length,
-    };
+    // Status counts over every row (header, sidebar, Invite all) and over the
+    // filtered rows (tabs), one pass each.
+    const stats = useMemo(() => {
+        const byStatus: Record<string, number> = {};
+        for (const a of applications) byStatus[a.status] = (byStatus[a.status] || 0) + 1;
+        return { total: applications.length, pending: byStatus.PENDING || 0, approved: byStatus.APPROVED || 0 };
+    }, [applications]);
+    const tabCounts = useMemo(() => {
+        const counts: Record<string, number> = { all: inTabs.length + draftsInTabs.length, pending: draftsInTabs.length };
+        for (const a of inTabs) { const k = a.status.toLowerCase(); counts[k] = (counts[k] || 0) + 1; }
+        return counts;
+    }, [inTabs, draftsInTabs]);
 
     // Login Screen
     if (!isAuthenticated) {
@@ -829,568 +896,587 @@ export default function AdminDashboard() {
     }
 
     // Dashboard Screen
-    return (
-        <div className="min-h-screen bg-black p-4 md:p-8">
-            <div className="max-w-7xl mx-auto">
-                {/* Header */}
-                <div className="flex justify-between items-start mb-8">
-                    <div className="flex flex-col items-start">
-                        <Image
-                            src="/tora_logo_v2.png"
-                            alt="TORA"
-                            width={160}
-                            height={53}
-                            className="mb-2"
-                        />
-                        <h1
-                            className="text-xl text-white uppercase tracking-wide"
-                            style={{ fontFamily: 'var(--font-rajdhani), sans-serif' }}
-                        >
-                            Waitlist Manager
-                        </h1>
-                    </div>
-                    <div className="flex items-center gap-4">
-                        <a
-                            href="/admin/verification"
-                            className={`flex items-center gap-2 px-4 py-2 rounded text-sm uppercase tracking-wide transition-colors ${
-                                verifyPendingCount
-                                    ? 'bg-infrared text-white'
-                                    : 'bg-white/5 text-white/60 hover:bg-white/10'
-                            }`}
-                            style={{ fontFamily: 'var(--font-rajdhani), sans-serif' }}
-                        >
-                            Verification
-                            {verifyPendingCount ? (
-                                <span className="min-w-5 h-5 px-1 rounded-full bg-white text-black text-xs font-bold flex items-center justify-center">
-                                    {verifyPendingCount}
-                                </span>
-                            ) : null}
-                        </a>
-                        <AdminPushToggle />
-                        <button
-                            onClick={handleLogout}
-                            className="text-white/60 hover:text-white text-sm uppercase tracking-wide"
-                            style={{ fontFamily: 'var(--font-rajdhani), sans-serif' }}
-                        >
-                            Logout
-                        </button>
-                    </div>
-                </div>
+    // Desktop: sidebar, list, and the selected row's detail beside it.
+    // Phone: top view switcher, bottom tabs, detail as a full-screen sheet.
+    const selected = applications.find(a => a.id === selectedId);
+    const pendingTotal = stats.pending + (drafts?.length ?? 0);
 
-                {/* View toggle + role filter */}
-                <div className="flex flex-wrap items-center gap-2 mb-6">
-                    {(Object.keys(VIEWS) as (keyof typeof VIEWS)[]).map((v) => (
-                        <button
-                            key={v}
-                            onClick={() => { setView(v); if (v === 'insights') setInsightsOpened(true); }}
-                            className={`px-4 py-2 rounded text-xs uppercase tracking-wider transition-colors ${view === v ? 'bg-white/10 text-white border border-white/20' : 'text-white/50 hover:text-white border border-white/10'}`}
-                            style={{ fontFamily: 'var(--font-rajdhani), sans-serif' }}
+    const viewBadge = (v: keyof typeof VIEWS) => {
+        if (v === 'applications' && pendingTotal > 0) return <span className="text-xs text-white/40" style={BODY}>{pendingTotal}</span>;
+        if (v === 'moderation' && openReports > 0) return <span className="h-2 w-2 rounded-full bg-infrared" aria-label={`${openReports} open reports`} />;
+        return null;
+    };
+
+    const navItem = (v: keyof typeof VIEWS) => (
+        <button
+            key={v}
+            onClick={() => selectView(v)}
+            className={`flex w-full items-center justify-between rounded-lg px-3 py-2.5 text-left text-sm uppercase tracking-wider transition-colors ${view === v ? 'bg-white/[0.07] text-white' : 'text-white/55 hover:text-white'}`}
+            style={HEAD}
+        >
+            {VIEWS[v]}
+            {viewBadge(v)}
+        </button>
+    );
+
+    const verificationLink = (
+        <a href="/admin/verification" className="flex w-full items-center justify-between rounded-lg px-3 py-2.5 text-sm uppercase tracking-wider text-white/55 hover:text-white" style={HEAD}>
+            Verification
+            {!!verifyPendingCount && <span className="text-xs text-white/40" style={BODY}>{verifyPendingCount}</span>}
+        </a>
+    );
+
+    const navFooter = (
+        <>
+            <AdminPushToggle />
+            <button onClick={handleLogout} className="text-xs uppercase tracking-wider text-white/40 hover:text-white" style={HEAD}>Log out</button>
+        </>
+    );
+
+    const roleDot = (role: string) => (
+        <span className="inline-block h-2 w-2 flex-none rounded-full" style={{ backgroundColor: roleColor(role) }} />
+    );
+
+    // Promoter type (or "Radio station" on a Venue row) as a quiet tag.
+    const kindLabel = (app: Application) => (isRadio(app) ? 'Radio station' : app.role === 'Promoter' ? PROMOTER_KIND_LABELS[app.promoter_kind || ''] : undefined);
+
+    const addProfileTag = (app: Application) => app.application_type === 'ADD_PROFILE' && (
+        addProfileAccountMatches(app, applications) ? (
+            <span className={`${TAG} border-white/15 text-white/50`}>Additional profile</span>
+        ) : (
+            <span
+                className={`${TAG} border-red-500/40 text-red-400`}
+                title="This row asks for a profile on an existing account, but no account for this email was found in the waitlist. Verify before inviting — the backend will refuse a mismatch."
+            >
+                Additional profile · unverified
+            </span>
+        )
+    );
+
+    const extraTags = (app: Application) => {
+        const kind = kindLabel(app);
+        return (
+            <>
+                {kind && <span className={`${TAG} border-white/15 text-white/50`}>{kind}</span>}
+                {addProfileTag(app)}
+            </>
+        );
+    };
+
+    const statusCell = (app: Application) => {
+        const st = app.status;
+        return (
+            <div className="text-sm">
+                <span className={st === 'PENDING' ? 'text-white' : 'text-white/55'}>
+                    {st === 'PENDING' && <span className="mr-2 inline-block h-1.5 w-1.5 rounded-full bg-infrared align-middle" />}
+                    {STATUS_LABELS[st] || st}
+                </span>
+                {st === 'INVITED' && !!app.reminder_count && <div className="text-xs text-white/35">Reminded {app.reminder_count}/3</div>}
+                {st === 'APPROVED' && app.application_type !== 'ADD_PROFILE' && (
+                    <div className="text-xs text-white/35">{PACKAGE_LABELS[invitationPackages[app.id] || 'STANDARD']} · {fullAccess[app.id] ? 'full access' : 'profile only'}</div>
+                )}
+            </div>
+        );
+    };
+
+    const avatar = (app: Application, big = false) => (
+        <div className={`grid flex-none place-items-center rounded-full border border-white/10 bg-white/[0.06] text-white/60 ${big ? 'h-12 w-12 text-lg' : 'h-8 w-8 text-xs'}`} style={HEAD}>
+            {initials(nameOf(app))}
+        </div>
+    );
+
+    const primaryButton = (app: Application, size: 'row' | 'panel' = 'row') => {
+        const action = primaryAction(app);
+        if (!action) return null;
+        return (
+            <button
+                onClick={(e) => { e.stopPropagation(); action.run(); }}
+                disabled={action.disabled}
+                className={`whitespace-nowrap rounded-lg text-sm uppercase tracking-wider transition-colors disabled:opacity-50 ${size === 'row' ? 'h-8 px-3.5' : 'h-10 w-full px-4'} ${action.quiet ? 'border border-white/15 text-white/80 hover:bg-white/5' : 'bg-infrared text-white hover:bg-infrared/90'}`}
+                style={HEAD}
+            >
+                {size === 'panel' ? action.panelLabel : action.label}
+            </button>
+        );
+    };
+
+    const rowMenu = (app: Application) => {
+        const open = menuId === app.id;
+        const item = 'block w-full rounded-lg px-3 py-2 text-left text-sm hover:bg-white/[0.06]';
+        const act = (fn: () => void) => () => { setMenuId(null); fn(); };
+        return (
+            <div className="relative" data-row-menu onClick={(e) => e.stopPropagation()}>
+                <button
+                    onClick={() => setMenuId(open ? null : app.id)}
+                    aria-label="More actions"
+                    aria-expanded={open}
+                    className={`grid h-8 w-8 place-items-center rounded-lg border text-white/60 hover:text-white ${open ? 'border-white/15 bg-white/[0.07] text-white' : 'border-transparent'}`}
+                >
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="19" cy="12" r="1.8" /></svg>
+                </button>
+                {open && (
+                    <div className="absolute right-0 top-10 z-30 w-56 rounded-xl border border-white/15 bg-[#1b1b21] p-1.5 shadow-2xl shadow-black/60">
+                        <button className={item} onClick={act(() => setSelectedId(app.id))}>Details</button>
+                        {app.status === 'PENDING' && <button className={item} onClick={act(() => handleDecline(app))}>Decline…</button>}
+                        {kindEditable(app) && <button className={item} onClick={act(() => setSelectedId(app.id))}>{app.role === 'Venue' ? 'Radio station…' : 'Set promoter type…'}</button>}
+                        <button className={item} onClick={act(() => { navigator.clipboard?.writeText(app.email).catch(() => {}); })}>Copy email</button>
+                        <div className="mx-1 my-1.5 border-t border-white/10" />
+                        <button className={`${item} flex justify-between`} onClick={act(() => handleRemoveRow(app))}>Remove row <span className="text-xs text-white/35">not GDPR</span></button>
+                        <button className={`${item} text-red-400`} onClick={act(() => handleDeleteGdpr(app))}>Delete account (GDPR)…</button>
+                    </div>
+                )}
+            </div>
+        );
+    };
+
+    const control = 'h-10 appearance-none rounded-lg border border-white/10 px-3 text-sm focus:border-white/30 focus:outline-none';
+    const fieldClass = `${control} w-full bg-black text-white`;
+    const selectClass = `${control} bg-white/[0.04] text-white/70`;
+
+    const kindEditor = (app: Application) => {
+        if (!kindEditable(app)) return null;
+        if (app.role === 'Promoter') return (
+            <select
+                aria-label="Promoter type"
+                value={app.promoter_kind || ''}
+                disabled={savingKindId === app.id}
+                onChange={(e) => handlePromoterKind(app, e.target.value || null)}
+                className={fieldClass}
+            >
+                <option value="" className="bg-black">Promoter type: not set</option>
+                {Object.entries(PROMOTER_KIND_LABELS).map(([k, label]) => (
+                    <option key={k} value={k} className="bg-black">{`Promoter type: ${label}`}</option>
+                ))}
+            </select>
+        );
+        return (
+            <label className="flex cursor-pointer items-center gap-2 text-sm text-white/70" title="Joins as a Promoter of kind radio station">
+                <input
+                    type="checkbox"
+                    checked={isRadio(app)}
+                    disabled={savingKindId === app.id}
+                    onChange={(e) => handlePromoterKind(app, e.target.checked ? 'RADIO' : null)}
+                />
+                Radio station (joins as a Promoter)
+            </label>
+        );
+    };
+
+    const box = (label: string, children: React.ReactNode) => (
+        <div className="mb-3.5 rounded-xl border border-white/[0.08] bg-white/[0.03] p-4">
+            <div className="mb-2.5 text-[11px] font-semibold uppercase tracking-widest text-white/35">{label}</div>
+            {children}
+        </div>
+    );
+
+    const nextStep = (app: Application) => {
+        const st = app.status;
+        if (st === 'PENDING') return box('Next step: decision', (
+            <div className="flex gap-2">
+                <div className="flex-1">{primaryButton(app, 'panel')}</div>
+                <button onClick={() => handleDecline(app)} className="h-10 flex-1 rounded-lg border border-white/15 text-sm uppercase tracking-wider text-white/80 hover:bg-white/5" style={HEAD}>Decline</button>
+            </div>
+        ));
+        if (st === 'APPROVED') return box('Next step: invitation', (
+            <div className="space-y-3">
+                {app.application_type === 'ADD_PROFILE' ? (
+                    <p className="text-sm text-white/55">Adds a {inviteRole(app)} profile to their existing account (no code).</p>
+                ) : (
+                    <>
+                        <label className="block">
+                        <span className="mb-1 block text-xs text-white/40">Package</span>
+                        <select
+                            aria-label="Invitation package"
+                            value={invitationPackages[app.id] || 'STANDARD'}
+                            onChange={(e) => setInvitationPackages(prev => ({ ...prev, [app.id]: e.target.value }))}
+                            className={fieldClass}
                         >
-                            {VIEWS[v]}
-                            {v === 'applications' && !!drafts?.length && (
-                                <span className="ml-2 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-infrared px-1 align-middle text-[11px] font-bold text-white" title="Artists added by agents, waiting for review">{drafts.length}</span>
-                            )}
-                            {v === 'moderation' && openReports > 0 && (
-                                <span className="ml-2 inline-block h-2 w-2 rounded-full bg-red-500 align-middle" aria-label={`${openReports} open reports`} />
-                            )}
+                            {Object.keys(PACKAGE_LABELS).map((k) => (
+                                <option key={k} value={k} className="bg-black">{packageOption(k)}</option>
+                            ))}
+                        </select>
+                        </label>
+                        <label className="flex cursor-pointer items-center gap-2 text-sm text-white/70" title="Unticked: profile, verification and public page now; the app opens at launch">
+                            <input
+                                type="checkbox"
+                                checked={!!fullAccess[app.id]}
+                                onChange={(e) => setFullAccess(prev => ({ ...prev, [app.id]: e.target.checked }))}
+                            />
+                            Full access now (friend)
+                        </label>
+                    </>
+                )}
+                {kindEditor(app)}
+                {primaryButton(app, 'panel')}
+            </div>
+        ));
+        if (st === 'INVITED') return box('Invitation sent', (
+            <div className="space-y-1.5 text-sm">
+                {app.coupon_code && <div className="font-mono text-white">{app.coupon_code}</div>}
+                <div className="text-white/50">Sent {app.invited_at ? new Date(app.invited_at).toLocaleString() : 'N/A'}</div>
+                {!!app.reminder_count && (
+                    <div className="text-white/50">
+                        Reminded {app.reminder_count}/3{app.last_reminder_at ? ` · ${new Date(app.last_reminder_at).toLocaleDateString()}` : ''}
+                    </div>
+                )}
+                {canRemind(app) && <div className="pt-2">{primaryButton(app, 'panel')}</div>}
+            </div>
+        ));
+        if (st === 'SIGNED_UP') return box('Status', <p className="text-sm text-white/70">Signed up: active member</p>);
+        return box('Status', <p className="text-sm text-white/70">{STATUS_LABELS[st] || st}</p>);
+    };
+
+    const links = (app: Application) => {
+        const out: [string, string][] = [];
+        if (app.instagram) out.push(['Instagram', `https://instagram.com/${app.instagram.replace('@', '')}`]);
+        if (app.resident_advisor?.trim()) out.push(['Resident Advisor', app.resident_advisor.startsWith('http') ? app.resident_advisor : `https://ra.co/dj/${convertToRASlug(app.resident_advisor || app.profile_name)}`]);
+        if (app.soundcloud) out.push(['SoundCloud', app.soundcloud.startsWith('http') ? app.soundcloud : `https://soundcloud.com/${app.soundcloud}`]);
+        if (app.website) out.push(['Website', withHttp(app.website)]);
+        if (app.linkedin) out.push(['LinkedIn', withHttp(app.linkedin)]);
+        return out;
+    };
+
+    const detail = (app: Application) => {
+        const kind = kindLabel(app);
+        const rows: [string, React.ReactNode][] = [
+            ['Legal name', `${app.first_name} ${app.last_name}`],
+            ['Email', <a key="e" href={`mailto:${app.email}`} className="hover:underline">{app.email}</a>],
+            ['Phone', app.phone_number],
+            ['City', [app.city, app.country].filter(Boolean).join(', ')],
+            ['Genres', app.genres],
+            ['Agency', app.agency_name],
+            ['Capacity', isRadio(app) ? null : app.venue_capacity],
+            ['Language', languageName(app.language)],
+        ];
+        const linkList = links(app);
+        return (
+            <>
+                <div className="mb-4 flex items-start gap-3">
+                    {avatar(app, true)}
+                    <div className="min-w-0 flex-1">
+                        <h2 className="break-words text-2xl font-bold uppercase leading-tight tracking-wide" style={HEAD}>{nameOf(app)}</h2>
+                        <div className="mt-1.5 flex flex-wrap gap-1.5 text-xs text-white/60">
+                            <span className={`${CHIP} inline-flex items-center gap-1.5`}>{roleDot(app.role)}{app.role}</span>
+                            {kind && <span className={CHIP}>{kind}</span>}
+                            <span className={CHIP}>{STATUS_LABELS[app.status] || app.status}</span>
+                            <span className={CHIP} title={[mediumLabel(app.attribution), referrerLabel(app.attribution)].filter(Boolean).join(' · ') || undefined}>
+                                {sourceKey(app.attribution) === DIRECT ? 'Direct' : sourceLabel(app.attribution)}
+                            </span>
+                        </div>
+                        {app.application_type === 'ADD_PROFILE' && <div className="mt-1.5 flex flex-wrap gap-1.5">{addProfileTag(app)}</div>}
+                    </div>
+                    <button onClick={() => setSelectedId(null)} aria-label="Close" className="grid h-8 w-8 flex-none place-items-center rounded-lg text-white/40 hover:text-white">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>
+                    </button>
+                </div>
+                {nextStep(app)}
+                {box('Applicant', (
+                    <dl className="grid grid-cols-[104px_1fr] gap-x-3 gap-y-1.5 text-sm">
+                        {rows.filter(([, v]) => v).map(([k, v]) => (
+                            <div key={k} className="contents"><dt className="text-white/40">{k}</dt><dd className="break-words text-white">{v}</dd></div>
+                        ))}
+                    </dl>
+                ))}
+                {linkList.length > 0 && box('Links', (
+                    <div className="flex flex-wrap gap-1.5">
+                        {linkList.map(([label, href]) => (
+                            <a key={label} href={href} target="_blank" rel="noopener noreferrer" className="rounded-md border border-white/15 px-2.5 py-1 text-xs text-white hover:bg-white/5">{label} ↗</a>
+                        ))}
+                    </div>
+                ))}
+                {box('History', (
+                    <div className="space-y-1 text-sm text-white/55">
+                        <div><span className="text-white">Applied</span> · {new Date(app.created_at).toLocaleString()}{campaignDetail(app.attribution) ? ` · ${campaignDetail(app.attribution)}` : ''}</div>
+                        {app.invited_at && <div><span className="text-white">Invited</span> · {new Date(app.invited_at).toLocaleString()}</div>}
+                    </div>
+                ))}
+                <div className="flex justify-between px-0.5 pt-1 text-xs">
+                    <button onClick={() => handleRemoveRow(app)} className="text-white/40 hover:text-white/70" title="Remove this waitlist row only (not a GDPR action)">Remove row</button>
+                    <button onClick={() => handleDeleteGdpr(app)} className="text-red-400 hover:text-red-300" title="Permanently delete this user and all related data (GDPR Article 17)">Delete account (GDPR)</button>
+                </div>
+            </>
+        );
+    };
+
+
+    return (
+        <div className="min-h-screen bg-[#0a0a0c] text-white md:flex" style={BODY}>
+            {/* Desktop sidebar */}
+            <aside className="sticky top-0 hidden h-screen w-52 flex-none flex-col gap-0.5 border-r border-white/[0.08] px-3 py-5 md:flex">
+                <div className="mb-5 px-3">
+                    <Image src="/tora_logo_v2.png" alt="TORA" width={96} height={32} />
+                    <div className="mt-1 text-[11px] uppercase tracking-widest text-white/35" style={HEAD}>Admin{envMode !== 'production' ? ' · test data' : ''}</div>
+                </div>
+                {(Object.keys(VIEWS) as (keyof typeof VIEWS)[]).map(navItem)}
+                {verificationLink}
+                <div className="mt-auto flex flex-col items-start gap-3 px-3">{navFooter}</div>
+            </aside>
+
+            <div className="flex min-w-0 flex-1">
+                <main className="min-w-0 flex-1 px-4 pb-28 md:px-7 md:pb-10 md:pt-6">
+                    {/* Phone top bar */}
+                    <div className="sticky top-0 z-20 -mx-4 mb-2 flex items-center gap-3 bg-[#0a0a0c]/95 px-4 pb-2 pt-3 backdrop-blur md:hidden">
+                        <Image src="/tora_logo_v2.png" alt="TORA" width={72} height={24} />
+                        <button onClick={() => setPhoneMenu(true)} className="ml-auto flex items-center gap-1.5 rounded-lg border border-white/15 px-3 py-1.5 text-sm uppercase tracking-wider" style={HEAD}>
+                            {VIEWS[view]}
+                            <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M6 9l6 6 6-6z" /></svg>
                         </button>
-                    ))}
-                    {view === 'applications' && (
-                        <div className="flex gap-2 overflow-x-auto items-center md:ml-auto">
-                            <span className="text-white/40 text-xs uppercase tracking-wider mr-1 whitespace-nowrap">Role</span>
-                            {['all', 'Artist', 'Agent', 'Promoter', 'Venue'].map(r => (
+                    </div>
+
+                    {view === 'recap' && <RecapView applications={applications} />}
+                    {insightsOpened && <div hidden={view !== 'insights'}><InsightsView /></div>}
+                    {view === 'organisations' && <OrganisationsView />}
+                    {view === 'referrals' && <ReferralRewardsView />}
+                    {view === 'moderation' && <ModerationView endpoint="/api/admin/moderation" reports={reports} onChange={setReports} loadError={reportsError} />}
+
+                    {view === 'applications' && (<>
+                        <div className="mb-4 hidden items-baseline gap-3 md:flex">
+                            <h1 className="text-[26px] font-bold uppercase tracking-wider" style={HEAD}>Applications</h1>
+                            <span className="text-sm text-white/35">{stats.total} total · {pendingTotal} waiting for you</span>
+                        </div>
+
+                        {/* Status tabs with counts */}
+                        <div className="-mx-4 mb-3.5 flex gap-1 overflow-x-auto border-b border-white/[0.08] px-4 md:mx-0 md:px-0" style={{ scrollbarWidth: 'none' }}>
+                            {FILTERS.map(f => (
                                 <button
-                                    key={r}
-                                    onClick={() => setRoleFilter(r.toLowerCase())}
-                                    className={`px-3 py-2 rounded text-xs uppercase tracking-wider transition-colors whitespace-nowrap ${
-                                        roleFilter === r.toLowerCase()
-                                            ? 'bg-infrared text-white'
-                                            : 'bg-white/5 text-white/60 hover:bg-white/10'
-                                    }`}
-                                    style={{ fontFamily: 'var(--font-rajdhani), sans-serif' }}
+                                    key={f}
+                                    onClick={() => setFilter(f)}
+                                    className={`-mb-px whitespace-nowrap border-b-2 px-2.5 py-2.5 text-sm uppercase tracking-wider md:px-3 ${filter === f ? 'border-infrared text-white' : 'border-transparent text-white/50 hover:text-white'}`}
+                                    style={HEAD}
                                 >
-                                    {r}
+                                    {filterLabel(f)}
+                                    <span className={`ml-1.5 text-xs ${filter === f ? 'text-white' : 'text-white/35'}`} style={BODY}>{tabCounts[f] || 0}</span>
                                 </button>
                             ))}
                         </div>
-                    )}
-                </div>
 
-                {view === 'recap' && <RecapView applications={applications} />}
-                {insightsOpened && <div hidden={view !== 'insights'}><InsightsView /></div>}
-                {view === 'organisations' && <OrganisationsView />}
-                {view === 'referrals' && <ReferralRewardsView />}
-                {view === 'moderation' && <ModerationView endpoint="/api/admin/moderation" reports={reports} onChange={setReports} loadError={reportsError} />}
-
-                {view === 'applications' && (<>
-                {/* Stats */}
-                <div className="grid grid-cols-2 md:grid-cols-5 gap-4 mb-8">
-                    <div className="bg-white/5 border border-white/10 rounded-xl p-4">
-                        <div className="text-white/60 text-xs uppercase mb-1">Total</div>
-                        <div className="text-white text-2xl font-bold">{stats.total}</div>
-                    </div>
-                    <div className="bg-yellow-500/10 border border-yellow-500/20 rounded-xl p-4">
-                        <div className="text-yellow-300/60 text-xs uppercase mb-1">Pending</div>
-                        <div className="text-yellow-300 text-2xl font-bold">{stats.pending + (drafts?.length ?? 0)}</div>
-                        {!!drafts?.length && <div className="text-yellow-300/50 text-[11px] mt-0.5">incl. {drafts.length} added by agents</div>}
-                    </div>
-                    <div className="bg-green-500/10 border border-green-500/20 rounded-xl p-4">
-                        <div className="text-green-300/60 text-xs uppercase mb-1">Approved</div>
-                        <div className="text-green-300 text-2xl font-bold">{stats.approved}</div>
-                    </div>
-                    <div className="bg-blue-500/10 border border-blue-500/20 rounded-xl p-4">
-                        <div className="text-blue-300/60 text-xs uppercase mb-1">Invited</div>
-                        <div className="text-blue-300 text-2xl font-bold">{stats.invited}</div>
-                    </div>
-                    <div className="bg-purple-500/10 border border-purple-500/20 rounded-xl p-4">
-                        <div className="text-purple-300/60 text-xs uppercase mb-1">Signed Up</div>
-                        <div className="text-purple-300 text-2xl font-bold">{stats.signedUp}</div>
-                    </div>
-                </div>
-
-                {/* Invite all approved */}
-                {(stats.approved > 0 || bulk) && (
-                    <div className="mb-6 bg-blue-500/5 border border-blue-500/20 rounded-xl p-4">
-                        <div className="flex flex-col md:flex-row md:items-center gap-3">
-                            <div className="flex-1">
-                                <div className="text-blue-300 text-sm font-semibold uppercase tracking-wide">
-                                    Launch day
-                                </div>
-                                <div className="text-white/50 text-xs mt-1">
-                                    Sends the invitation email (with code) to every APPROVED applicant, one per second, using each row&apos;s package dropdown. Already-invited rows are skipped, so it is safe to re-run.
-                                </div>
+                        {/* Search + filters */}
+                        <div className="mb-3.5 flex flex-col gap-2 md:flex-row">
+                            <input
+                                type="search"
+                                placeholder="Search name, email, role, city"
+                                value={searchQuery}
+                                onChange={(e) => setSearchQuery(e.target.value)}
+                                className="h-10 w-full min-w-0 rounded-lg md:flex-1 border border-white/10 bg-white/[0.04] px-3 text-sm text-white placeholder-white/35 focus:border-white/30 focus:outline-none"
+                            />
+                            <div className="flex gap-2 overflow-x-auto">
+                                <select value={roleFilter} onChange={(e) => setRoleFilter(e.target.value)} aria-label="Filter by role" className={selectClass}>
+                                    <option value="all" className="bg-black">All roles</option>
+                                    {['Artist', 'Agent', 'Promoter', 'Venue'].map(r => <option key={r} value={r.toLowerCase()} className="bg-black">{r}</option>)}
+                                </select>
+                                <select value={sourceFilter} onChange={(e) => setSourceFilter(e.target.value)} aria-label="Filter by campaign source" className={selectClass}>
+                                    <option value="all" className="bg-black">All sources</option>
+                                    {sourceOptions.map((sopt) => (
+                                        <option key={sopt} value={sopt} className="bg-black">{sopt === DIRECT ? 'Direct' : sopt}</option>
+                                    ))}
+                                </select>
+                                <select value={campaignFilter} onChange={(e) => setCampaignFilter(e.target.value)} aria-label="Filter by campaign" className={selectClass}>
+                                    <option value="all" className="bg-black">All campaigns</option>
+                                    {campaignOptions.map((copt) => <option key={copt} value={copt} className="bg-black">{copt}</option>)}
+                                </select>
                             </div>
-                            <button
-                                onClick={handleInviteAll}
-                                disabled={!!bulk?.running || stats.approved === 0}
-                                className="px-5 py-2.5 bg-blue-500/20 hover:bg-blue-500/30 disabled:opacity-40 disabled:cursor-not-allowed text-blue-300 border border-blue-500/30 rounded text-sm font-semibold transition-colors whitespace-nowrap"
-                            >
-                                {bulk?.running
-                                    ? `SENDING ${bulk.results.length} / ${bulk.total}…`
-                                    : `INVITE ALL APPROVED (${stats.approved})`}
-                            </button>
                         </div>
 
-                        {bulk && (() => {
-                            const count = (s: BulkResult['status']) => bulk.results.filter(r => r.status === s).length;
-                            const problems = bulk.results.filter(r => r.status !== 'invited' && r.status !== 'skipped');
-                            const pct = bulk.total ? Math.round((bulk.results.length / bulk.total) * 100) : 0;
-                            return (
-                                <div className="mt-4">
-                                    <div className="h-1.5 bg-white/10 rounded overflow-hidden">
-                                        <div className="h-full bg-blue-400 transition-all" style={{ width: `${pct}%` }} />
+                        {/* Invite all approved: on the Approved and All tabs, and while a run is on screen */}
+                        {(((filter === 'approved' || filter === 'all') && stats.approved > 0) || bulk) && (
+                            <div className="mb-3.5 rounded-xl border border-white/[0.08] bg-white/[0.03] px-4 py-3">
+                                <div className="flex flex-col gap-3 md:flex-row md:items-center">
+                                    <div className="flex-1 text-sm text-white/55">
+                                        <span className="font-semibold text-white">{stats.approved} approved</span> ready for their invitation.
+                                        <span className="block text-xs text-white/35">One email per second with each row&apos;s package; already-invited rows are skipped, so it is safe to re-run.</span>
                                     </div>
-                                    <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs mt-2">
-                                        <span className="text-white/60">{bulk.results.length} / {bulk.total} processed</span>
-                                        <span className="text-green-300">{count('invited')} sent</span>
-                                        {count('skipped') > 0 && <span className="text-white/40">{count('skipped')} skipped (already handled)</span>}
-                                        {count('invited_email_failed') > 0 && <span className="text-yellow-300">{count('invited_email_failed')} invited but email failed</span>}
-                                        {count('failed') > 0 && <span className="text-red-300">{count('failed')} failed</span>}
-                                        {!bulk.running && (
-                                            <button onClick={() => setBulk(null)} className="text-white/40 hover:text-white/70 underline">dismiss</button>
-                                        )}
-                                    </div>
-                                    {problems.length > 0 && (
-                                        <div className="mt-3 max-h-48 overflow-y-auto border border-white/10 rounded divide-y divide-white/5 text-xs">
-                                            {problems.map(r => (
-                                                <div key={r.id} className="px-3 py-2 flex flex-col md:flex-row md:items-center gap-1 md:gap-3">
-                                                    <span className={r.status === 'failed' ? 'text-red-300' : 'text-yellow-300'}>
-                                                        {r.status === 'failed' ? 'FAILED' : 'EMAIL FAILED'}
-                                                    </span>
-                                                    <span className="text-white">{r.name}</span>
-                                                    <span className="text-white/50">{r.email}</span>
-                                                    {r.code && <span className="text-white/70 font-mono">{r.code}</span>}
-                                                    <span className="text-white/40 md:ml-auto">{r.error}</span>
-                                                </div>
-                                            ))}
-                                        </div>
-                                    )}
-                                    {!bulk.running && problems.length > 0 && (
-                                        <div className="text-white/40 text-xs mt-2">
-                                            &ldquo;Email failed&rdquo; rows are INVITED with the code shown; relay it by hand. &ldquo;Failed&rdquo; rows are still APPROVED; press the button again to retry just those.
-                                        </div>
-                                    )}
+                                    <button
+                                        onClick={handleInviteAll}
+                                        disabled={!!bulk?.running || stats.approved === 0}
+                                        className="h-9 whitespace-nowrap rounded-lg bg-infrared px-4 text-sm uppercase tracking-wider text-white disabled:cursor-not-allowed disabled:opacity-40"
+                                        style={HEAD}
+                                    >
+                                        {bulk?.running ? `Sending ${bulk.results.length} / ${bulk.total}…` : 'Invite all'}
+                                    </button>
                                 </div>
-                            );
-                        })()}
-                    </div>
-                )}
 
-                {/* Filters */}
-                <div className="flex flex-col md:flex-row gap-4 mb-6">
-                    <div className="flex gap-2 overflow-x-auto">
-                        {FILTERS.map(f => (
-                            <button
-                                key={f}
-                                onClick={() => setFilter(f)}
-                                className={`px-4 py-2 rounded text-sm uppercase tracking-wide transition-colors whitespace-nowrap ${
-                                    filter === f
-                                        ? 'bg-infrared text-white'
-                                        : 'bg-white/5 text-white/60 hover:bg-white/10'
-                                }`}
-                            >
-                                {f.replace('_', ' ')}
-                            </button>
-                        ))}
-                    </div>
-                    <select
-                        value={sourceFilter}
-                        onChange={(e) => setSourceFilter(e.target.value)}
-                        aria-label="Filter by campaign source"
-                        className="px-3 py-2 bg-white/5 border border-white/10 rounded text-white text-sm focus:outline-none focus:border-infrared/50 appearance-none cursor-pointer"
-                        style={{ fontFamily: 'var(--font-rajdhani), sans-serif' }}
-                    >
-                        <option value="all" className="bg-black text-white">All sources</option>
-                        {sourceOptions.map((sopt) => (
-                            <option key={sopt} value={sopt} className="bg-black text-white">
-                                {sopt === DIRECT ? 'Direct' : sopt}
-                            </option>
-                        ))}
-                    </select>
-                    <select
-                        value={campaignFilter}
-                        onChange={(e) => setCampaignFilter(e.target.value)}
-                        aria-label="Filter by campaign"
-                        className="px-3 py-2 bg-white/5 border border-white/10 rounded text-white text-sm focus:outline-none focus:border-infrared/50 appearance-none cursor-pointer"
-                        style={{ fontFamily: 'var(--font-rajdhani), sans-serif' }}
-                    >
-                        <option value="all" className="bg-black text-white">All campaigns</option>
-                        {campaignOptions.map((copt) => (
-                            <option key={copt} value={copt} className="bg-black text-white">{copt}</option>
-                        ))}
-                    </select>
-                    <input
-                        type="text"
-                        placeholder="Search by name, email, role, city..."
-                        value={searchQuery}
-                        onChange={(e) => setSearchQuery(e.target.value)}
-                        className="flex-1 px-4 py-2 bg-white/5 border border-white/10 rounded text-white placeholder-white/40 focus:outline-none focus:border-infrared/50"
-                    />
-                </div>
-
-                {/* Artists added by agents: reviewed here, approve/reject has its own rules */}
-                {/* Stays mounted when the last one is handled, so its notice is still read. */}
-                {(drafts || draftsError) && (
-                    <div className={filteredDrafts.length > 0 ? 'mb-6' : undefined}>
-                        {filteredDrafts.length > 0 && (
-                            <div className="text-white/50 text-xs uppercase tracking-wider mb-3" style={{ fontFamily: 'var(--font-rajdhani), sans-serif' }}>
-                                Added by agents · waiting for review ({filteredDrafts.length})
+                                {bulk && (() => {
+                                    const count = (s: BulkResult['status']) => bulk.results.filter(r => r.status === s).length;
+                                    const problems = bulk.results.filter(r => r.status !== 'invited' && r.status !== 'skipped');
+                                    const pct = bulk.total ? Math.round((bulk.results.length / bulk.total) * 100) : 0;
+                                    return (
+                                        <div className="mt-3">
+                                            <div className="h-1 overflow-hidden rounded bg-white/10">
+                                                <div className="h-full bg-infrared transition-all" style={{ width: `${pct}%` }} />
+                                            </div>
+                                            <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-white/55">
+                                                <span>{bulk.results.length} / {bulk.total} processed</span>
+                                                <span className="text-white">{count('invited')} sent</span>
+                                                {count('skipped') > 0 && <span>{count('skipped')} skipped (already handled)</span>}
+                                                {count('invited_email_failed') > 0 && <span className="text-white">{count('invited_email_failed')} invited but email failed</span>}
+                                                {count('failed') > 0 && <span className="text-red-400">{count('failed')} failed</span>}
+                                                {!bulk.running && <button onClick={() => setBulk(null)} className="underline hover:text-white">dismiss</button>}
+                                            </div>
+                                            {problems.length > 0 && (
+                                                <div className="mt-3 max-h-48 divide-y divide-white/5 overflow-y-auto rounded border border-white/10 text-xs">
+                                                    {problems.map(r => (
+                                                        <div key={r.id} className="flex flex-col gap-1 px-3 py-2 md:flex-row md:items-center md:gap-3">
+                                                            <span className={r.status === 'failed' ? 'text-red-400' : 'text-white'}>{r.status === 'failed' ? 'FAILED' : 'EMAIL FAILED'}</span>
+                                                            <span className="text-white">{r.name}</span>
+                                                            <span className="text-white/50">{r.email}</span>
+                                                            {r.code && <span className="font-mono text-white/70">{r.code}</span>}
+                                                            <span className="text-white/40 md:ml-auto">{r.error}</span>
+                                                        </div>
+                                                    ))}
+                                                </div>
+                                            )}
+                                            {!bulk.running && problems.length > 0 && (
+                                                <div className="mt-2 text-xs text-white/40">
+                                                    &ldquo;Email failed&rdquo; rows are INVITED with the code shown; relay it by hand. &ldquo;Failed&rdquo; rows are still APPROVED; press the button again to retry just those.
+                                                </div>
+                                            )}
+                                        </div>
+                                    );
+                                })()}
                             </div>
                         )}
-                        <ArtistDraftsView endpoint="/api/admin/artist-drafts" drafts={drafts ? filteredDrafts : null} onChange={setDrafts} loadError={draftsError} hideEmpty />
-                    </div>
-                )}
 
-                {/* Applications List */}
-                {loading ? (
-                    <div className="py-12">
-                        <TORALoader size={48} label="Loading applications..." />
-                    </div>
-                ) : filteredApplications.length === 0 ? (
-                    filteredDrafts.length === 0 && <div className="text-center text-white/60 py-12">No applications found</div>
-                ) : (
-                    <div className="space-y-4">
-                        {filteredApplications.map((app) => (
-                            <motion.div
-                                key={app.id}
-                                initial={{ opacity: 0, y: 20 }}
-                                animate={{ opacity: 1, y: 0 }}
-                                className={`relative bg-white/5 border border-white/10 rounded-xl p-6 hover:bg-white/[0.07] transition-[background-color,box-shadow] duration-500 ${flashId === app.id ? 'ring-2 ring-[#FF3366]/60' : ''}`}
-                            >
-                                {/* Remove single waitlist row (does NOT touch the user account or
-                                    any other rows for the same email — for that, use Delete (GDPR)) */}
-                                <button
-                                    onClick={() => handleRemoveRow(app)}
-                                    className="absolute bottom-3 right-3 w-7 h-7 flex items-center justify-center text-white/30 hover:text-white/80 hover:bg-white/10 rounded transition-colors"
-                                    title="Remove this waitlist row only (not a GDPR action)"
-                                    aria-label="Remove row"
-                                >
-                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                                        <line x1="18" y1="6" x2="6" y2="18"></line>
-                                        <line x1="6" y1="6" x2="18" y2="18"></line>
-                                    </svg>
-                                </button>
-
-                                <div className="flex flex-col md:flex-row md:items-start md:justify-between gap-4">
-                                    {/* Left: Application Details */}
-                                    <div className="flex-1 space-y-2">
-                                        <div className="flex flex-wrap items-center gap-3">
-                                            <h3
-                                                className="text-white text-2xl font-bold uppercase tracking-wide"
-                                                style={{ fontFamily: 'var(--font-rajdhani), sans-serif' }}
-                                            >
-                                                {app.profile_name || `${app.first_name} ${app.last_name}`}
-                                            </h3>
-                                            <span
-                                                className="px-2 py-1 rounded text-xs uppercase font-semibold"
-                                                style={{
-                                                    backgroundColor: `${getRoleColor(app.role)}20`,
-                                                    color: getRoleColor(app.role),
-                                                    border: `1px solid ${getRoleColor(app.role)}40`
-                                                }}
-                                            >
-                                                {app.role}
-                                            </span>
-                                            {isRadio(app) ? (
-                                                <span className="whitespace-nowrap px-2 py-1 rounded text-xs uppercase font-semibold bg-amber-400/15 text-amber-300 border border-amber-400/30">
-                                                    Radio station
-                                                </span>
-                                            ) : app.role === 'Promoter' && PROMOTER_KIND_LABELS[app.promoter_kind || ''] && (
-                                                <span className="whitespace-nowrap px-2 py-1 rounded text-xs uppercase bg-white/5 text-white/60 border border-white/15">
-                                                    {PROMOTER_KIND_LABELS[app.promoter_kind || '']}
-                                                </span>
-                                            )}
-                                            <span className={`px-2 py-1 rounded text-xs uppercase ${getStatusColor(app.status || 'PENDING')}`}>
-                                                {app.status || 'PENDING'}
-                                            </span>
-                                            {app.application_type === 'ADD_PROFILE' && (
-                                                addProfileAccountMatches(app, applications) ? (
-                                                    <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-blue-500/20 text-blue-400 ml-2">
-                                                        Additional Profile
-                                                    </span>
-                                                ) : (
-                                                    <span
-                                                        className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-red-500/20 text-red-400 border border-red-500/40 ml-2"
-                                                        title="This row asks for a profile on an existing account, but no account for this email was found in the waitlist. Verify before inviting — the backend will refuse a mismatch."
-                                                    >
-                                                        Additional Profile — unverified account
-                                                    </span>
-                                                )
-                                            )}
-                                            {/* ACCEPTANCE CRITERIA (source badge)
-                                                J1. Always present, so a row is never ambiguous:
-                                                    a campaign name, or DIRECT when there is none.
-                                                J2. Direct is muted; a real campaign is highlighted,
-                                                    so Mixmag rows are scannable at a glance. */}
-                                            <span
-                                                className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold uppercase tracking-wide ${
-                                                    sourceKey(app.attribution) === DIRECT
-                                                        ? 'bg-white/5 text-white/35'
-                                                        : 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
-                                                }`}
-                                                title={[mediumLabel(app.attribution), referrerLabel(app.attribution)].filter(Boolean).join(' · ') || undefined}
-                                            >
-                                                {sourceLabel(app.attribution)}
-                                            </span>
-                                        </div>
-                                        <div className="text-white/60 text-sm">
-                                            <span className="text-white/40">Legal name:</span> <span className="text-white/60">{app.first_name} {app.last_name}</span>
-                                        </div>
-                                        <div className="text-white/60 text-sm">
-                                            {app.city}, {app.country}
-                                        </div>
-                                        <div className="text-white/40 text-sm">
-                                            {app.genres}
-                                        </div>
-                                        <div className="flex flex-wrap gap-x-4 gap-y-1 text-white/40 text-xs">
-                                            <span className="flex items-center gap-1.5">
-                                                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                                                    <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path>
-                                                    <polyline points="22,6 12,13 2,6"></polyline>
-                                                </svg>
-                                                {app.email}
-                                            </span>
-                                            <span className="flex items-center gap-1.5">
-                                                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                                                    <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"></path>
-                                                </svg>
-                                                {app.phone_number}
-                                            </span>
-                                            {app.instagram && (
-                                                <a
-                                                    href={`https://instagram.com/${app.instagram.replace('@', '')}`}
-                                                    target="_blank"
-                                                    rel="noopener noreferrer"
-                                                    className="flex items-center gap-1.5 hover:text-white/60 transition-colors"
-                                                >
-                                                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                                                        <rect x="2" y="2" width="20" height="20" rx="5" ry="5"></rect>
-                                                        <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"></path>
-                                                        <line x1="17.5" y1="6.5" x2="17.51" y2="6.5"></line>
-                                                    </svg>
-                                                    Instagram
-                                                </a>
-                                            )}
-                                            {app.soundcloud && (
-                                                <a
-                                                    href={app.soundcloud.startsWith('http') ? app.soundcloud : `https://soundcloud.com/${app.soundcloud}`}
-                                                    target="_blank"
-                                                    rel="noopener noreferrer"
-                                                    className="flex items-center gap-1.5 hover:text-white/60 transition-colors"
-                                                >
-                                                    <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor">
-                                                        <path d="M1.175 12.225c-.051 0-.094.046-.101.1l-.233 2.154.233 2.105c.007.058.05.098.101.098.05 0 .09-.04.099-.098l.255-2.105-.255-2.154c-.009-.054-.049-.1-.099-.1zm1.378.123c-.058 0-.102.046-.113.105l-.193 1.726.193 1.683c.011.059.055.109.113.109.057 0 .102-.046.113-.109l.217-1.683-.217-1.726c-.011-.059-.056-.105-.113-.105zm1.373.114c-.062 0-.113.05-.122.114l-.177 1.712.177 1.669c.009.064.06.118.122.118.063 0 .113-.054.123-.118l.195-1.669-.195-1.712c-.01-.064-.06-.114-.123-.114zm1.37.099c-.066 0-.118.054-.127.118l-.161 1.613.161 1.614c.009.064.061.114.127.114.066 0 .119-.05.128-.114l.18-1.614-.18-1.613c-.009-.064-.062-.118-.128-.118zm1.364.114c-.07 0-.126.058-.135.132l-.146 1.499.146 1.501c.009.074.065.132.135.132.07 0 .126-.058.135-.132l.163-1.501-.163-1.499c-.009-.074-.065-.132-.135-.132zm1.361.117c-.074 0-.132.062-.14.136l-.132 1.382.132 1.386c.008.074.066.132.14.132.075 0 .132-.058.14-.132l.148-1.386-.148-1.382c-.008-.074-.065-.136-.14-.136zm1.357.136c-.079 0-.14.066-.149.15l-.114 1.246.114 1.251c.009.083.07.149.149.149.079 0 .14-.066.149-.149l.127-1.251-.127-1.246c-.009-.084-.07-.15-.149-.15zm1.35.144c-.083 0-.149.07-.158.158l-.105 1.102.105 1.106c.009.089.075.154.158.154.084 0 .15-.065.159-.154l.117-1.106-.117-1.102c-.009-.088-.075-.158-.159-.158zm1.347.154c-.088 0-.158.074-.167.166l-.09.948.09.953c.009.092.079.162.167.162.087 0 .157-.07.166-.162l.1-.953-.1-.948c-.009-.092-.079-.166-.166-.166zm1.344.167c-.092 0-.166.078-.175.174l-.075.807.075.812c.009.096.083.17.175.17.091 0 .165-.074.174-.17l.084-.812-.084-.807c-.009-.096-.083-.174-.174-.174zm1.341.174c-.096 0-.17.082-.179.178l-.066.629.066.632c.009.1.083.174.179.174.095 0 .169-.078.178-.174l.075-.632-.075-.629c-.009-.096-.083-.178-.178-.178zm1.337.185c-.1 0-.174.086-.183.186l-.056.444.056.447c.009.1.083.182.183.182.099 0 .173-.082.182-.182l.062-.447-.062-.444c-.009-.1-.083-.186-.182-.186zm3.685-2.426c-.439 0-.858.089-1.24.252-.106-.957-.942-1.712-1.954-1.712-.184 0-.36.028-.525.078-.096.029-.122.063-.126.127v6.782c0 .065.052.123.118.131 0 0 3.704.009 3.727.009.932 0 1.686-.754 1.686-1.686 0-.931-.754-1.686-1.686-1.686z"/>
-                                                    </svg>
-                                                    SoundCloud
-                                                </a>
-                                            )}
-                                            {app.resident_advisor && app.resident_advisor.trim() !== '' && (
-                                                <a
-                                                    href={app.resident_advisor.startsWith('http')
-                                                        ? app.resident_advisor
-                                                        : `https://ra.co/dj/${convertToRASlug(app.resident_advisor || app.profile_name)}`
-                                                    }
-                                                    target="_blank"
-                                                    rel="noopener noreferrer"
-                                                    className="flex items-center gap-1.5 hover:text-white/60 transition-colors"
-                                                >
-                                                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                                                        <rect x="2" y="2" width="20" height="20" rx="2" ry="2"/>
-                                                        <path d="M7 8h3c1.1 0 2 .9 2 2v0c0 1.1-.9 2-2 2H9v2"/>
-                                                        <path d="M14 8h2l2 6m-2-6v6"/>
-                                                    </svg>
-                                                    RA
-                                                </a>
-                                            )}
-                                        </div>
-                                        <div className="text-white/30 text-xs">
-                                            Applied: {new Date(app.created_at).toLocaleString()}
-                                            {campaignDetail(app.attribution) && (
-                                                <span className="ml-2 text-white/40">· {campaignDetail(app.attribution)}</span>
-                                            )}
-                                        </div>
+                        {/* Artists added by agents: reviewed here, approve/reject has its own rules */}
+                        {/* Stays mounted when the last one is handled, so its notice is still read. */}
+                        {(drafts || draftsError) && (
+                            <div className={filteredDrafts.length > 0 ? 'mb-6' : undefined}>
+                                {filteredDrafts.length > 0 && (
+                                    <div className="mb-3 text-xs uppercase tracking-wider text-white/50" style={HEAD}>
+                                        Added by agents · waiting for review ({filteredDrafts.length})
                                     </div>
+                                )}
+                                <ArtistDraftsView endpoint="/api/admin/artist-drafts" drafts={drafts ? filteredDrafts : null} onChange={setDrafts} loadError={draftsError} hideEmpty />
+                            </div>
+                        )}
 
-                                    {/* Right: Actions */}
-                                    <div className="flex flex-col gap-2 min-w-[200px]">
-                                        {(app.status === 'PENDING' || !app.status) && (
-                                            <>
-                                                <button
-                                                    onClick={() => handleApprove(app)}
-                                                    className="px-4 py-2 bg-green-500/20 hover:bg-green-500/30 text-green-300 border border-green-500/30 rounded text-sm font-semibold transition-colors flex items-center justify-center gap-2"
+                        {loading ? (
+                            <div className="py-12"><TORALoader size={48} label="Loading applications..." /></div>
+                        ) : filteredApplications.length === 0 ? (
+                            filteredDrafts.length === 0 && <div className="py-12 text-center text-white/50">No applications found</div>
+                        ) : (
+                            <>
+                                {isDesktop ? (
+                                <table className="w-full border-collapse">
+                                    <thead>
+                                        <tr className="text-left text-[11px] uppercase tracking-widest text-white/35">
+                                            <th className={TH}>Applicant</th>
+                                            <th className={TH}>Role</th>
+                                            <th className={`${TH} hidden 2xl:table-cell`}>City</th>
+                                            <th className={`${TH} hidden lg:table-cell`}>Applied</th>
+                                            <th className={TH}>Status</th>
+                                            <th className="border-b border-white/[0.08] pb-2" />
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {filteredApplications.map((app) => {
+                                            const on = selectedId === app.id;
+                                            return (
+                                                <tr
+                                                    key={app.id}
+                                                    onClick={() => setSelectedId(app.id)}
+                                                    className={`cursor-pointer transition-colors duration-500 ${on || flashId === app.id ? 'bg-infrared/[0.07]' : 'hover:bg-white/[0.03]'}`}
                                                 >
-                                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                                                        <polyline points="20 6 9 17 4 12"></polyline>
-                                                    </svg>
-                                                    APPROVE
-                                                </button>
-                                                <button
-                                                    onClick={() => handleDecline(app)}
-                                                    className="px-4 py-2 bg-red-500/20 hover:bg-red-500/30 text-red-300 border border-red-500/30 rounded text-sm font-semibold transition-colors flex items-center justify-center gap-2"
-                                                >
-                                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                                                        <line x1="18" y1="6" x2="6" y2="18"></line>
-                                                        <line x1="6" y1="6" x2="18" y2="18"></line>
-                                                    </svg>
-                                                    DECLINE
-                                                </button>
-                                            </>
-                                        )}
-                                        {app.status === 'APPROVED' && (
-                                            <>
-                                                {app.application_type !== 'ADD_PROFILE' && (
-                                                    <select
-                                                        value={invitationPackages[app.id] || 'STANDARD'}
-                                                        onChange={(e) => setInvitationPackages(prev => ({ ...prev, [app.id]: e.target.value }))}
-                                                        className="px-3 py-2 bg-white/5 border border-white/10 rounded text-white text-sm focus:outline-none focus:border-blue-500/50 appearance-none cursor-pointer"
-                                                        style={{ fontFamily: 'var(--font-rajdhani), sans-serif' }}
-                                                    >
-                                                        <option value="FOUNDING" className="bg-black text-white">FOUNDING</option>
-                                                        <option value="LAUNCH" className="bg-black text-white">LAUNCH</option>
-                                                        <option value="STANDARD" className="bg-black text-white">{`STANDARD (${STANDARD_NOTE})`}</option>
-                                                        {/* Shown as Ambassador since 2026-12-17; the stored package stays INFLUENCER. */}
-                                                        <option value="INFLUENCER" className="bg-black text-white">AMBASSADOR</option>
-                                                        <option value="ADMIN" className="bg-black text-white">ADMIN</option>
-                                                    </select>
-                                                )}
-                                                {app.application_type !== 'ADD_PROFILE' && (
-                                                    <label className="flex cursor-pointer items-center gap-2 text-xs text-white/60" title="Unticked: profile, verification and public page now; the app opens at launch">
-                                                        <input
-                                                            type="checkbox"
-                                                            checked={!!fullAccess[app.id]}
-                                                            onChange={(e) => setFullAccess(prev => ({ ...prev, [app.id]: e.target.checked }))}
-                                                        />
-                                                        Full access now (friend)
-                                                    </label>
-                                                )}
-                                                {app.role === 'Promoter' && (
-                                                    <select
-                                                        value={app.promoter_kind || ''}
-                                                        disabled={savingKindId === app.id}
-                                                        onChange={(e) => handlePromoterKind(app, e.target.value || null)}
-                                                        className="px-3 py-2 bg-white/5 border border-white/10 rounded text-white text-sm focus:outline-none focus:border-blue-500/50 appearance-none cursor-pointer"
-                                                        style={{ fontFamily: 'var(--font-rajdhani), sans-serif' }}
-                                                    >
-                                                        <option value="" className="bg-black text-white">TYPE: NOT SET</option>
-                                                        {Object.entries(PROMOTER_KIND_LABELS).map(([k, label]) => (
-                                                            <option key={k} value={k} className="bg-black text-white">{`TYPE: ${label.toUpperCase()}`}</option>
-                                                        ))}
-                                                    </select>
-                                                )}
-                                                {app.role === 'Venue' && (
-                                                    <label className="flex cursor-pointer items-center gap-2 text-xs text-white/60" title="Joins as a Promoter of kind radio station">
-                                                        <input
-                                                            type="checkbox"
-                                                            checked={isRadio(app)}
-                                                            disabled={savingKindId === app.id}
-                                                            onChange={(e) => handlePromoterKind(app, e.target.checked ? 'RADIO' : null)}
-                                                        />
-                                                        Radio station
-                                                    </label>
-                                                )}
-                                                <button
-                                                    onClick={() => handleSendInvitation(app)}
-                                                    className="px-4 py-2 bg-blue-500/20 hover:bg-blue-500/30 text-blue-300 border border-blue-500/30 rounded text-sm font-semibold transition-colors flex items-center justify-center gap-2 w-full"
-                                                >
-                                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                                                        <path d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/>
-                                                    </svg>
-                                                    SEND INVITATION
-                                                </button>
-                                            </>
-                                        )}
-                                        {app.status === 'INVITED' && app.coupon_code && (
-                                            <div className="text-blue-300 text-sm">
-                                                <div>Coupon: {app.coupon_code}</div>
-                                                <div className="text-white/40 text-xs mt-1">
-                                                    Sent: {app.invited_at ? new Date(app.invited_at).toLocaleString() : 'N/A'}
-                                                </div>
-                                                {!!app.reminder_count && (
-                                                    <div className="text-white/40 text-xs mt-1">
-                                                        Reminded {app.reminder_count}/3{app.last_reminder_at ? ` · ${new Date(app.last_reminder_at).toLocaleDateString()}` : ''}
-                                                    </div>
-                                                )}
-                                                {envMode === 'production' && app.application_type !== 'ADD_PROFILE' && (app.reminder_count ?? 0) < 3 && (
-                                                    <button
-                                                        onClick={() => handleRemind(app)}
-                                                        disabled={remindingId !== null}
-                                                        className="mt-2 disabled:opacity-50 px-3 py-1.5 bg-blue-500/10 hover:bg-blue-500/20 text-blue-300 border border-blue-500/30 rounded text-xs font-semibold transition-colors w-full"
-                                                    >
-                                                        Send reminder
-                                                    </button>
-                                                )}
-                                            </div>
-                                        )}
-                                        {app.status === 'SIGNED_UP' && (
-                                            <div className="text-purple-300 text-sm text-center py-2 flex items-center justify-center gap-2">
-                                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                                                    <polyline points="20 6 9 17 4 12"></polyline>
-                                                </svg>
-                                                Active User
-                                            </div>
-                                        )}
-
-                                        {/* Always available — GDPR Article 17 deletion. Last in the column,
-                                            visually subdued so it does not invite accidental clicks. */}
-                                        <button
-                                            onClick={() => handleDeleteGdpr(app)}
-                                            className="px-3 py-1.5 mt-2 bg-red-900/10 hover:bg-red-900/30 text-red-400/80 hover:text-red-300 border border-red-900/30 rounded text-[11px] uppercase tracking-wider transition-colors flex items-center justify-center gap-2"
-                                            title="Permanently delete this user and all related data (GDPR Article 17)"
+                                                    <td className={`${TD} ${on ? 'shadow-[inset_2px_0_0_#FF3366]' : ''}`}>
+                                                        <div className="flex min-w-0 max-w-[240px] items-center gap-2.5">
+                                                            {avatar(app)}
+                                                            <div className="min-w-0">
+                                                                <div className="truncate font-semibold">{nameOf(app)}</div>
+                                                                <div className="truncate text-xs text-white/40">{app.first_name} {app.last_name}</div>
+                                                            </div>
+                                                        </div>
+                                                    </td>
+                                                    <td className={TD}>
+                                                        <div className="flex flex-wrap items-center gap-1.5 text-sm text-white/65">
+                                                            {roleDot(app.role)}{app.role}{extraTags(app)}
+                                                        </div>
+                                                    </td>
+                                                    <td className={`${TD} hidden whitespace-nowrap text-sm text-white/40 2xl:table-cell`}>{app.city}{app.country ? `, ${app.country}` : ''}</td>
+                                                    <td className={`${TD} hidden whitespace-nowrap text-sm text-white/40 lg:table-cell`}>
+                                                        {timeAgo(app.created_at)}
+                                                        <div className="text-xs text-white/35">{sourceKey(app.attribution) === DIRECT ? 'Direct' : sourceLabel(app.attribution)}</div>
+                                                    </td>
+                                                    <td className={`${TD} whitespace-nowrap`}>{statusCell(app)}</td>
+                                                    <td className="border-b border-white/[0.08] py-2.5 pl-2.5">
+                                                        <div className="flex items-center justify-end gap-1.5">{primaryButton(app)}{rowMenu(app)}</div>
+                                                    </td>
+                                                </tr>
+                                            );
+                                        })}
+                                    </tbody>
+                                </table>
+                                ) : (
+                                <div>
+                                    {filteredApplications.map((app) => (
+                                        <div
+                                            key={app.id}
+                                            onClick={() => setSelectedId(app.id)}
+                                            className={`flex items-center gap-3 border-b border-white/[0.08] py-3 transition-colors duration-500 ${flashId === app.id ? 'bg-infrared/[0.07]' : ''}`}
                                         >
-                                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                                                <polyline points="3 6 5 6 21 6"></polyline>
-                                                <path d="M19 6l-2 14a2 2 0 01-2 2H9a2 2 0 01-2-2L5 6"></path>
-                                            </svg>
-                                            Delete (GDPR)
-                                        </button>
-                                    </div>
+                                            {avatar(app)}
+                                            <div className="min-w-0 flex-1">
+                                                <div className="flex items-center gap-1.5">
+                                                    {roleDot(app.role)}
+                                                    <span className="truncate font-semibold">{nameOf(app)}</span>
+                                                </div>
+                                                <div className="truncate text-xs text-white/40">
+                                                    {[app.role, kindLabel(app), app.city, filter === 'all' || filter === 'invited' ? STATUS_LABELS[app.status] : timeAgo(app.created_at)].filter(Boolean).join(' · ')}
+                                                </div>
+                                                {app.application_type === 'ADD_PROFILE' && <div className="mt-1 flex flex-wrap gap-1">{addProfileTag(app)}</div>}
+                                            </div>
+                                            {primaryButton(app)}
+                                            {rowMenu(app)}
+                                        </div>
+                                    ))}
                                 </div>
-                            </motion.div>
-                        ))}
+                                )}
+                            </>
+                        )}
+                    </>)}
+                </main>
+
+                {/* Detail: beside the list on wide screens, a sheet on phones and tablets */}
+                {view === 'applications' && selected && (
+                    <div className="fixed inset-0 z-40 lg:static lg:z-auto lg:w-[380px] lg:flex-none">
+                        <div className="absolute inset-0 bg-black/60 lg:hidden" onClick={() => setSelectedId(null)} />
+                        <div className="absolute inset-x-0 bottom-0 top-10 overflow-y-auto rounded-t-2xl border-t border-white/15 bg-[#121216] px-4 pb-10 pt-3 md:left-auto md:top-0 md:w-[420px] md:rounded-none md:border-l md:border-t-0 md:px-5 md:pt-6 lg:sticky lg:bottom-auto lg:h-screen lg:w-full lg:border-white/[0.08]">
+                            <div className="mx-auto mb-3 h-1 w-10 rounded bg-white/15 md:hidden" />
+                            {detail(selected)}
+                        </div>
                     </div>
                 )}
-                </>)}
             </div>
+
+            {/* Phone bottom tabs */}
+            <nav className="fixed inset-x-0 bottom-0 z-30 flex justify-around border-t border-white/[0.08] bg-[#0a0a0c]/95 px-2 pb-6 pt-2 backdrop-blur md:hidden">
+                {([
+                    ['applications', 'Applications', <path key="a" d="M4 6h16M4 12h16M4 18h10" />],
+                    ['insights', 'Insights', <path key="i" d="M4 20V10M10 20V4M16 20v-7M22 20H2" />],
+                    ['moderation', 'Reports', <path key="m" d="M4 21V4h11l-1 4h6v9H9" />],
+                ] as const).map(([v, label, icon]) => (
+                    <button key={v} onClick={() => selectView(v)} className={`relative flex flex-col items-center gap-1 text-[11px] uppercase tracking-wider ${view === v ? 'text-white' : 'text-white/40'}`} style={HEAD}>
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">{icon}</svg>
+                        {label}
+                        {v === 'moderation' && openReports > 0 && <span className="absolute -top-0.5 right-1 h-2 w-2 rounded-full bg-infrared" />}
+                    </button>
+                ))}
+                <button onClick={() => setPhoneMenu(true)} className="flex flex-col items-center gap-1 text-[11px] uppercase tracking-wider text-white/40" style={HEAD}>
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.6" /><circle cx="12" cy="12" r="1.6" /><circle cx="19" cy="12" r="1.6" /></svg>
+                    More
+                </button>
+            </nav>
+
+            {/* Phone menu: every view, verification, notifications, log out */}
+            {phoneMenu && (
+                <div className="fixed inset-0 z-50 md:hidden">
+                    <div className="absolute inset-0 bg-black/60" onClick={() => setPhoneMenu(false)} />
+                    <div className="absolute inset-x-0 bottom-0 rounded-t-2xl border-t border-white/15 bg-[#121216] px-3 pb-8 pt-3">
+                        <div className="mx-auto mb-3 h-1 w-10 rounded bg-white/15" />
+                        {(Object.keys(VIEWS) as (keyof typeof VIEWS)[]).map(navItem)}
+                        {verificationLink}
+                        <div className="mt-3 flex items-center justify-between border-t border-white/10 px-3 pt-4">{navFooter}</div>
+                    </div>
+                </div>
+            )}
         </div>
     );
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { timeAgo } from "../timeAgo";
 import { ROLE_COLORS } from "@/lib/roleColors";
 
 import { useState, useEffect, useCallback } from "react";
@@ -33,15 +34,6 @@ function instagramUrl(handle: string): string {
         .replace(/^@/, "")
         .split(/[/?#]/)[0];
     return `https://instagram.com/${clean}`;
-}
-
-function timeAgo(iso: string | null): string {
-    if (!iso) return "—";
-    const diff = Date.now() - new Date(iso).getTime();
-    const hours = Math.floor(diff / 3600000);
-    if (hours < 1) return "just now";
-    if (hours < 24) return `${hours}h ago`;
-    return `${Math.floor(hours / 24)}d ago`;
 }
 
 export default function VerificationQueue() {
