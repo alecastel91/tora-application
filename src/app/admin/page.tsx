@@ -12,6 +12,8 @@ import { AdminPushToggle, isStandalone } from "./AdminPushToggle";
 import { roleColor } from "@/lib/roleColors";
 import { normLang } from "@/lib/langCode";
 import { timeAgo } from "./timeAgo";
+import { instagramUrl } from "./instagramUrl";
+import { raProfileUrl } from "@/lib/publicProfile";
 import {
     type RowAttribution, sourceKey, sourceLabel, campaignDetail, mediumLabel, referrerLabel,
     distinctSources, distinctCampaigns, matchesAttribution, DIRECT,
@@ -27,10 +29,10 @@ import { TORALoader } from "@/components/ui/TORALoader";
 // stopped working when we enabled RLS to close the PII leak.
 const envMode = process.env.NEXT_PUBLIC_ENV_MODE || 'production';
 
-// Backend refusal codes for POST /waitlist/:id/remind, as admin alerts.
 // The app's promoterKind values, as the admin shows them.
 const PROMOTER_KIND_LABELS: Record<string, string> = { PERSON: 'Person', BRAND: 'Party brand', RADIO: 'Radio station' };
 
+// Backend refusal codes for POST /waitlist/:id/remind, as admin alerts.
 const REMIND_ERRORS: Record<string, string> = {
     SIGNED_UP: 'They have already signed up.',
     REMINDERS_DONE: 'All 3 reminders have been sent.',
@@ -49,16 +51,6 @@ type BulkResult = {
     status: 'invited' | 'invited_email_failed' | 'skipped' | 'failed';
     code?: string;
     error?: string;
-};
-
-// Helper function to convert artist name to RA URL slug
-const convertToRASlug = (name: string): string => {
-    return name
-        .toLowerCase()
-        .replace(/\s+\(([^)]+)\)/g, '-$1')     // "DNG (1)" → "dng-1" (space+brackets to dash+content)
-        .replace(/\s+/g, '')                   // Remove remaining spaces: "Al Jones" → "aljones"
-        .replace(/--+/g, '-')                  // Multiple dashes to single dash
-        .replace(/^-|-$/g, '');                // Remove leading/trailing dashes
 };
 
 export interface Application {
@@ -119,16 +111,23 @@ export interface Application {
 // Applicants type emails with stray spaces and capitals; compare them the way login does.
 const normEmail = (e?: string | null) => (e || "").trim().toLowerCase();
 
-function addProfileAccountMatches(app: Application, all: Application[]): boolean {
-    if (!app.existing_user_id) return false;
-    const email = normEmail(app.email);
-    if (!email) return false;
-    return all.some(
-        (other) =>
-            other.id !== app.id &&
-            normEmail(other.email) === email &&
-            (other.status === "INVITED" || other.status === "SIGNED_UP")
-    );
+// Emails that already have an account (an INVITED or SIGNED_UP row), with how many such rows.
+const hasAccountStatus = (a: Application) => a.status === "INVITED" || a.status === "SIGNED_UP";
+function accountEmailCounts(all: Application[]): Map<string, number> {
+    const counts = new Map<string, number>();
+    for (const a of all) {
+        const email = normEmail(a.email);
+        if (email && hasAccountStatus(a)) counts.set(email, (counts.get(email) || 0) + 1);
+    }
+    return counts;
+}
+
+// Another row with this email has an account (the row itself does not count).
+const otherAccount = (app: Application, counts: Map<string, number>) =>
+    (counts.get(normEmail(app.email)) || 0) - (hasAccountStatus(app) ? 1 : 0) > 0;
+
+function addProfileAccountMatches(app: Application, counts: Map<string, number>): boolean {
+    return !!app.existing_user_id && otherAccount(app, counts);
 }
 
 // Status tabs, in order; ?filter= deep links pick one of them.
@@ -158,12 +157,21 @@ const BODY = { fontFamily: 'var(--font-space-grotesk), sans-serif' };
 
 const nameOf = (a: Application) => a.profile_name || `${a.first_name} ${a.last_name}`;
 const initials = (name: string) => name.trim().split(/\s+/).map(w => w[0] || '').join('').slice(0, 2).toUpperCase();
-const withHttp = (url: string) => (/^https?:\/\//i.test(url) ? url : `https://${url}`);
+const withHttp = (url: string) => { const u = url.trim(); return /^https?:\/\//i.test(u) ? u : `https://${u}`; };
+// A handle ("@foo", "foo") or a pasted link, with or without https://.
+const profileUrl = (value: string, domain: RegExp, toUrl: (handle: string) => string) => {
+    const v = value.trim();
+    return /^https?:\/\//i.test(v) || domain.test(v) ? withHttp(v) : toUrl(v.replace(/^@+/, ''));
+};
+// "Direct", or where the visit came from.
+const sourceText = (a: Application) => (sourceKey(a.attribution) === DIRECT ? 'Direct' : sourceLabel(a.attribution));
 
 // "ja" or the site's "JP" → "Japanese", "zh-Hant" → "Traditional Chinese".
 function languageName(code?: string | null): string | null | undefined {
     if (!code) return code;
     const app = normLang(code);
+    // normLang falls back to English: an unknown code is shown as it is.
+    if (app === 'en' && !/^en\b/i.test(code)) return code;
     try { return new Intl.DisplayNames(['en'], { type: 'language' }).of(app) || app; } catch { return app; }
 }
 
@@ -181,14 +189,24 @@ export default function AdminDashboard() {
     const [filter, setFilter] = useState("pending");
     // The row open in the detail panel (desktop) or sheet (phone), its "⋯" menu, and the phone view menu.
     const [selectedId, setSelectedId] = useState<string | null>(null);
-    const [menuId, setMenuId] = useState<string | null>(null);
+    // The open "⋯" menu: its row, and whether it opens upwards (near the bottom of the screen).
+    const [menu, setMenu] = useState<{ id: string; up: boolean } | null>(null);
+    const menuId = menu?.id ?? null;
     const menuOpen = useRef(false);
     menuOpen.current = menuId !== null;
     // One list is built: the table from md up, one-line rows below. From lg
-    // the detail sits beside the list (the same breakpoints as the CSS).
+    // the detail sits beside the list, from md it is a side drawer (the same
+    // breakpoints as the CSS). The dashboard renders after the session check,
+    // so these are known by then.
     const isDesktop = useMediaQuery('(min-width: 768px)');
     const isWide = useMediaQuery('(min-width: 1024px)');
     const [phoneMenu, setPhoneMenu] = useState(false);
+    // A short line at the bottom of the screen ("Email copied").
+    const [toast, setToast] = useState<string | null>(null);
+    const showToast = (text: string) => {
+        setToast(text);
+        setTimeout(() => setToast(t => (t === text ? null : t)), 2000);
+    };
     const [roleFilter, setRoleFilter] = useState("all");
     const [searchQuery, setSearchQuery] = useState("");
     // ACCEPTANCE CRITERIA (campaign filters)
@@ -234,18 +252,22 @@ export default function AdminDashboard() {
 
     // A click outside closes the row menu; Escape closes the menu, then the detail.
     useEffect(() => {
-        const onDown = (e: MouseEvent) => {
-            if (!(e.target as Element | null)?.closest?.('[data-row-menu]')) setMenuId(null);
+        const onDown = (e: PointerEvent) => {
+            if (!(e.target as Element | null)?.closest?.('[data-row-menu]')) setMenu(null);
         };
         const onKey = (e: KeyboardEvent) => {
-            if (e.key !== 'Escape' || (e.target as Element | null)?.closest?.('input, select, textarea')) return;
-            if (menuOpen.current) setMenuId(null);
+            // Escape inside a text field or select belongs to the field.
+            if (e.key !== 'Escape' || (e.target as Element | null)?.closest?.('input:not([type=checkbox]), select, textarea')) return;
+            if (menuOpen.current) setMenu(null);
             else { setSelectedId(null); setPhoneMenu(false); }
         };
-        document.addEventListener('mousedown', onDown);
+        document.addEventListener('pointerdown', onDown);
         document.addEventListener('keydown', onKey);
-        return () => { document.removeEventListener('mousedown', onDown); document.removeEventListener('keydown', onKey); };
+        return () => { document.removeEventListener('pointerdown', onDown); document.removeEventListener('keydown', onKey); };
     }, []);
+
+    // A menu belongs to a row on screen: a new tab, filter or view closes it.
+    useEffect(() => { setMenu(null); }, [filter, roleFilter, sourceFilter, campaignFilter, searchQuery, view]);
 
     // TORA Admin notifications open /admin?filter=pending (or signed_up).
     useEffect(() => {
@@ -359,21 +381,47 @@ export default function AdminDashboard() {
         }
     };
 
-    // After a row action: swap in the updated row, briefly mark the next row
-    // so the founder can carry on, and refresh quietly in the background.
-    const afterRowAction = (id: string, row?: Application) => {
-        const i = filteredApplications.findIndex(a => a.id === id);
-        const next = i >= 0 ? filteredApplications[i + 1] : undefined;
+    // Swap in a row the server sent back (status normalised like every row).
+    const mergeRow = (id: string, patch: Partial<Application>) =>
+        setApplications(prev => prev.map(a => (a.id === id ? withStatus({ ...a, ...patch }) : a)));
+
+    // Handlers finish seconds after the click: they read the list, tab and
+    // layout as they are then, not as they were when clicked.
+    const live = useRef({ list: [] as Application[], filter, isDesktop });
+
+    // A row is done or gone: briefly mark the next row so the founder can
+    // carry on. When it leaves the list, the open detail moves to that next
+    // row (closes on a phone).
+    const moveOn = (id: string, leaves: boolean) => {
+        const { list, isDesktop: desktop } = live.current;
+        const i = list.findIndex(a => a.id === id);
+        const next = i >= 0 ? list[i + 1] : undefined;
         if (next) {
             setFlashId(next.id);
             setTimeout(() => setFlashId(f => (f === next.id ? null : f)), 2000);
         }
-        // When the row leaves this tab, the open detail follows along: the
-        // next row beside the list, or closed on a phone.
-        const leaves = filter !== 'all' && !!row?.status && row.status.toLowerCase() !== filter;
-        if (leaves) setSelectedId(s => (s !== id ? s : isWide ? next?.id ?? null : null));
-        if (row) setApplications(prev => prev.map(a => (a.id === id ? { ...a, ...row } : a)));
+        if (leaves) setSelectedId(s => (s !== id ? s : desktop ? next?.id ?? null : null));
+    };
+
+    // After a status change: swap in the updated row, move on if it left
+    // this tab, and refresh quietly in the background.
+    const afterRowAction = (id: string, newStatus: string, row?: Application) => {
+        const { filter: tab } = live.current;
+        moveOn(id, tab !== 'all' && newStatus.toLowerCase() !== tab);
+        if (row) mergeRow(id, row);
         loadApplications({ quiet: true });
+    };
+
+    // One row action at a time: a second click during a multi-second invite
+    // would send a second code. The ref answers within the same tick; busyId
+    // greys the buttons.
+    const actionLock = useRef(false);
+    const [busyId, setBusyId] = useState<string | null>(null);
+    const locked = (fn: (a: Application) => Promise<void>) => async (a: Application) => {
+        if (actionLock.current) return;
+        actionLock.current = true;
+        setBusyId(a.id);
+        try { await fn(a); } finally { actionLock.current = false; setBusyId(null); }
     };
 
     const patchWaitlistRow = async (id: string, body: Record<string, unknown>) => {
@@ -391,7 +439,7 @@ export default function AdminDashboard() {
         setSavingKindId(application.id);
         try {
             const row = await patchWaitlistRow(application.id, { promoter_kind: kind });
-            setApplications(prev => prev.map(a => (a.id === application.id ? { ...a, ...row } : a)));
+            mergeRow(application.id, row);
         } catch (e) {
             alert(`Could not save the promoter type: ${e instanceof Error ? e.message : String(e)}`);
         } finally {
@@ -399,20 +447,20 @@ export default function AdminDashboard() {
         }
     };
 
-    const handleApprove = async (application: Application) => {
+    const handleApprove = locked(async (application: Application) => {
         const displayName = nameOf(application);
         if (!confirm(`Approve ${displayName}?`)) return;
 
         try {
             console.log('Approving application:', application.id);
-            afterRowAction(application.id, await patchWaitlistRow(application.id, { status: 'APPROVED' }));
+            afterRowAction(application.id, 'APPROVED', await patchWaitlistRow(application.id, { status: 'APPROVED' }));
         } catch (err) {
             console.error('Error approving:', err);
             alert(`Failed to approve application: ${err}`);
         }
-    };
+    });
 
-    const handleRemoveRow = async (application: Application) => {
+    const handleRemoveRow = locked(async (application: Application) => {
         const displayName = nameOf(application);
         const ok = confirm(
             `Remove this waitlist row for ${displayName} (${application.email})?\n\n` +
@@ -432,16 +480,16 @@ export default function AdminDashboard() {
                 alert(`Failed to remove row: ${data.error || 'unknown error'}`);
                 return;
             }
+            moveOn(application.id, true);
             setApplications(prev => prev.filter(a => a.id !== application.id));
-            setSelectedId(s => (s === application.id ? null : s));
             loadApplications({ quiet: true });
         } catch (err) {
             console.error('Remove row error:', err);
             alert(`Failed to remove row: ${err}`);
         }
-    };
+    });
 
-    const handleDeleteGdpr = async (application: Application) => {
+    const handleDeleteGdpr = locked(async (application: Application) => {
         const displayName = nameOf(application);
         try {
             const dryRes = await fetch('/api/admin/delete-user', {
@@ -483,39 +531,31 @@ export default function AdminDashboard() {
                 return;
             }
             alert(`✓ All data for ${application.email} has been deleted.`);
+            moveOn(application.id, true);
             loadApplications({ quiet: true });
         } catch (err) {
             console.error('GDPR deletion error:', err);
             alert(`Deletion failed: ${err}`);
         }
-    };
+    });
 
     // The manual send skips the backend's spacing rule, so a second click
-    // would send the next step at once: one reminder in flight at a time.
-    // The ref answers within the same tick; the state greys the buttons.
-    const remindLock = useRef(false);
-    const [remindingId, setRemindingId] = useState<string | null>(null);
-    const handleRemind = async (application: Application) => {
-        if (remindLock.current) return;
+    // would send the next step at once: the row lock keeps one in flight.
+    const handleRemind = locked(async (application: Application) => {
         const n = (application.reminder_count ?? 0) + 1;
         if (!confirm(`Send reminder ${n}/3 to ${application.email}?`)) return;
-        remindLock.current = true;
-        setRemindingId(application.id);
         try {
             const res = await fetch(`/api/admin/waitlist/${application.id}/remind`, { method: 'POST' });
             const data = await res.json().catch(() => ({}));
             if (!res.ok) throw new Error(REMIND_ERRORS[data?.code] || data?.error || `HTTP ${res.status}`);
-            setApplications(prev => prev.map(a => (a.id === application.id ? { ...a, ...data } : a)));
+            mergeRow(application.id, data);
             loadApplications({ quiet: true });
         } catch (err) {
             alert(`Reminder not sent: ${err instanceof Error ? err.message : err}`);
-        } finally {
-            remindLock.current = false;
-            setRemindingId(null);
         }
-    };
+    });
 
-    const handleDecline = async (application: Application) => {
+    const handleDecline = locked(async (application: Application) => {
         const displayName = nameOf(application);
         if (!confirm(`Decline ${displayName}?`)) return;
 
@@ -542,19 +582,19 @@ export default function AdminDashboard() {
                 })
                 .catch(err => console.log('Decline email error (status updated anyway):', err));
 
-            afterRowAction(application.id, row);
+            afterRowAction(application.id, 'DECLINED', row);
         } catch (err) {
             console.error('Error declining:', err);
             alert(`Failed to decline application: ${err}`);
         }
-    };
+    });
 
-    const handleSendInvitation = async (application: Application) => {
+    const handleSendInvitation = locked(async (application: Application) => {
         const displayName = nameOf(application);
         const terms = application.application_type === 'ADD_PROFILE'
             ? 'Adds a profile to their existing account.'
-            : `Package: ${packageOption(invitationPackages[application.id] || 'STANDARD')}\nAccess: ${fullAccess[application.id] ? 'full now (friend)' : 'profile only until launch'}`;
-        if (!confirm(`Send invitation to ${displayName}?\n\n${terms}\n\n(Change these in the row's details.)`)) return;
+            : `Package: ${packageOption(invitationPackages[application.id] || 'STANDARD')}\nAccess: ${accessText(application)}\n\n(Change these in the row's details.)`;
+        if (!confirm(`Send invitation to ${displayName}?\n\n${terms}`)) return;
 
         try {
             // An ADD_PROFILE row whose account can't be matched to its own
@@ -562,7 +602,7 @@ export default function AdminDashboard() {
             // the mismatch anyway, so this is about not letting it go out by
             // reflex — see addProfileAccountMatches.
             if (application.application_type === 'ADD_PROFILE'
-                && !addProfileAccountMatches(application, applications)) {
+                && !addProfileAccountMatches(application, accountEmails)) {
                 const proceed = confirm(
                     `⚠️ This "Additional Profile" row points at an existing account, but no account for ${application.email} ` +
                     `was found in the waitlist.\n\nAnyone can write that field on the apply form. ` +
@@ -574,8 +614,7 @@ export default function AdminDashboard() {
             // Check if this email already has an account in the backend.
             // The full waitlist is already loaded; filter client-side so we
             // don't hit the server for what we already have.
-            let hasAccount = !!application.existing_user_id;
-            if (!application.existing_user_id) {
+            if (!application.existing_user_id && otherAccount(application, accountEmails)) {
                 const existing = applications.find(
                     (a) => normEmail(a.email) === normEmail(application.email)
                         && a.id !== application.id
@@ -588,11 +627,10 @@ export default function AdminDashboard() {
                         `Continue?`
                     );
                     if (!proceed) return;
-                    hasAccount = true;
                 }
             }
             // Profile-only is for brand-new accounts; an existing account keeps its access level.
-            const accessLevel = hasAccount || application.application_type === 'ADD_PROFILE' ? undefined : accessFor(application.id);
+            const accessLevel = keepsAccess(application) ? undefined : accessFor(application.id);
             const requestedPackage = invitationPackages[application.id] || 'STANDARD';
 
             // Generate unique coupon code (format: TORA-XXXX-XXXX)
@@ -718,13 +756,13 @@ export default function AdminDashboard() {
                     );
                 }
             }
-            afterRowAction(application.id, row);
+            afterRowAction(application.id, 'INVITED', row);
         } catch (err) {
             console.error('Error sending invitation:', err);
             const message = err instanceof Error ? err.message : String(err);
             alert(`❌ Failed to send invitation\n\n${message}\n\nThe waitlist row was NOT updated. Please retry.`);
         }
-    };
+    });
 
     /**
      * Invite every APPROVED row in one go. Runs server-side in batches of
@@ -733,11 +771,12 @@ export default function AdminDashboard() {
      * safe (already-invited rows are skipped, not re-sent).
      */
     const handleInviteAll = async () => {
+        if (actionLock.current) return;
         const allApproved = applications.filter(a => a.status === 'APPROVED');
         // Unverified ADD_PROFILE rows never go out in a batch — they need a
         // human look first, so they stay behind for the per-row button.
         const approved = allApproved.filter(
-            a => a.application_type !== 'ADD_PROFILE' || addProfileAccountMatches(a, applications)
+            a => a.application_type !== 'ADD_PROFILE' || addProfileAccountMatches(a, accountEmails)
         );
         const held = allApproved.length - approved.length;
         if (approved.length === 0) {
@@ -781,7 +820,7 @@ export default function AdminDashboard() {
                     const a = approved.find(x => x.id === it.id)!;
                     return {
                         id: it.id,
-                        name: a.profile_name || `${a.first_name} ${a.last_name}`,
+                        name: nameOf(a),
                         email: a.email,
                         status: 'failed' as const,
                         error: message,
@@ -798,15 +837,22 @@ export default function AdminDashboard() {
     const canRemind = (a: Application) =>
         envMode === 'production' && a.status === 'INVITED' && !!a.coupon_code
         && a.application_type !== 'ADD_PROFILE' && (a.reminder_count ?? 0) < 3;
+    // An email that already has an account keeps its access level: the
+    // invitation sends none (see handleSendInvitation).
+    const keepsAccess = (a: Application) => !!a.existing_user_id || a.application_type === 'ADD_PROFILE' || otherAccount(a, accountEmails);
+    const accessText = (a: Application, short = false) => (keepsAccess(a) ? (short ? 'keeps access' : 'keeps their current access') : fullAccess[a.id] ? (short ? 'full access' : 'full now (friend)') : (short ? 'profile only' : 'profile only until launch'));
     // The promoter type (or a Venue's radio tick) is set on approved rows, before the invitation goes out.
     const kindEditable = (a: Application) => (a.role === 'Promoter' || a.role === 'Venue') && a.status === 'APPROVED';
 
     // One main action per row; everything else sits in the "⋯" menu or the detail.
     // panelLabel spells it out in the detail.
     const primaryAction = (a: Application): { label: string; panelLabel: string; run: () => void; disabled?: boolean; quiet?: boolean } | null => {
-        if (a.status === 'PENDING') return { label: 'Approve', panelLabel: 'Approve', run: () => handleApprove(a) };
-        if (a.status === 'APPROVED') return { label: 'Invite', panelLabel: 'Send invitation', run: () => handleSendInvitation(a) };
-        if (canRemind(a)) return { label: 'Remind', panelLabel: 'Send reminder', run: () => handleRemind(a), disabled: remindingId !== null, quiet: true };
+        // Nothing else goes out while a row action or Invite all is sending.
+        const busy = busyId !== null || !!bulk?.running;
+        const sending = busyId === a.id;
+        if (a.status === 'PENDING') return { label: 'Approve', panelLabel: 'Approve', run: () => handleApprove(a), disabled: busy };
+        if (a.status === 'APPROVED') return { label: sending ? 'Sending…' : 'Invite', panelLabel: sending ? 'Sending…' : 'Send invitation', run: () => handleSendInvitation(a), disabled: busy };
+        if (canRemind(a)) return { label: 'Remind', panelLabel: 'Send reminder', run: () => handleRemind(a), disabled: busy, quiet: true };
         return null;
     };
 
@@ -825,6 +871,25 @@ export default function AdminDashboard() {
         () => (filter === 'all' ? inTabs : inTabs.filter(app => app.status.toLowerCase() === filter)),
         [inTabs, filter],
     );
+    live.current = { list: filteredApplications, filter, isDesktop };
+    // Only a row in the list on screen: a tab or filter that hides it hides the detail.
+    const selected = filteredApplications.find(a => a.id === selectedId);
+
+    // The sheet (below lg) and the phone menu cover the page: the page
+    // behind stays still and focus moves into them.
+    const sheetRef = useRef<HTMLDivElement>(null);
+    const phoneMenuRef = useRef<HTMLDivElement>(null);
+    const sheetOpen = !!selected && view === 'applications' && !isWide;
+    useEffect(() => {
+        if (!sheetOpen && !phoneMenu) return;
+        const prev = document.body.style.overflow;
+        document.body.style.overflow = 'hidden';
+        return () => { document.body.style.overflow = prev; };
+    }, [sheetOpen, phoneMenu]);
+    useEffect(() => {
+        if (phoneMenu) phoneMenuRef.current?.focus();
+        else if (sheetOpen) sheetRef.current?.focus();
+    }, [sheetOpen, phoneMenu, selected?.id]);
 
     // Artists an agent added wait for review like a pending application, so
     // they sit in the same list under the same filters. They carry no campaign,
@@ -839,8 +904,9 @@ export default function AdminDashboard() {
     const filteredDrafts = filter === 'all' || filter === 'pending' ? draftsInTabs : [];
 
     // I1: derived from the loaded rows, so new campaigns appear on their own.
-    const sourceOptions = distinctSources(applications);
-    const campaignOptions = distinctCampaigns(applications);
+    const sourceOptions = useMemo(() => distinctSources(applications), [applications]);
+    const campaignOptions = useMemo(() => distinctCampaigns(applications), [applications]);
+    const accountEmails = useMemo(() => accountEmailCounts(applications), [applications]);
 
     // Status counts over every row (header, sidebar, Invite all) and over the
     // filtered rows (tabs), one pass each.
@@ -898,7 +964,6 @@ export default function AdminDashboard() {
     // Dashboard Screen
     // Desktop: sidebar, list, and the selected row's detail beside it.
     // Phone: top view switcher, bottom tabs, detail as a full-screen sheet.
-    const selected = applications.find(a => a.id === selectedId);
     const pendingTotal = stats.pending + (drafts?.length ?? 0);
 
     const viewBadge = (v: keyof typeof VIEWS) => {
@@ -941,7 +1006,7 @@ export default function AdminDashboard() {
     const kindLabel = (app: Application) => (isRadio(app) ? 'Radio station' : app.role === 'Promoter' ? PROMOTER_KIND_LABELS[app.promoter_kind || ''] : undefined);
 
     const addProfileTag = (app: Application) => app.application_type === 'ADD_PROFILE' && (
-        addProfileAccountMatches(app, applications) ? (
+        addProfileAccountMatches(app, accountEmails) ? (
             <span className={`${TAG} border-white/15 text-white/50`}>Additional profile</span>
         ) : (
             <span
@@ -973,7 +1038,7 @@ export default function AdminDashboard() {
                 </span>
                 {st === 'INVITED' && !!app.reminder_count && <div className="text-xs text-white/35">Reminded {app.reminder_count}/3</div>}
                 {st === 'APPROVED' && app.application_type !== 'ADD_PROFILE' && (
-                    <div className="text-xs text-white/35">{PACKAGE_LABELS[invitationPackages[app.id] || 'STANDARD']} · {fullAccess[app.id] ? 'full access' : 'profile only'}</div>
+                    <div className="text-xs text-white/35">{PACKAGE_LABELS[invitationPackages[app.id] || 'STANDARD']} · {accessText(app, true)}</div>
                 )}
             </div>
         );
@@ -1000,14 +1065,27 @@ export default function AdminDashboard() {
         );
     };
 
+    // The clipboard needs https: say whether it worked.
+    const copyEmail = (email: string) => {
+        if (!navigator.clipboard) { showToast(`Could not copy: ${email}`); return; }
+        navigator.clipboard.writeText(email).then(() => showToast('Email copied'), () => showToast(`Could not copy: ${email}`));
+    };
+
     const rowMenu = (app: Application) => {
         const open = menuId === app.id;
         const item = 'block w-full rounded-lg px-3 py-2 text-left text-sm hover:bg-white/[0.06]';
-        const act = (fn: () => void) => () => { setMenuId(null); fn(); };
+        const act = (fn: () => void) => () => { setMenu(null); fn(); };
         return (
-            <div className="relative" data-row-menu onClick={(e) => e.stopPropagation()}>
+            <div
+                className="relative"
+                data-row-menu
+                onClick={(e) => e.stopPropagation()}
+                onBlur={(e) => { if (open && !e.currentTarget.contains(e.relatedTarget as Node | null)) setMenu(null); }}
+            >
                 <button
-                    onClick={() => setMenuId(open ? null : app.id)}
+                    onClick={(e) => {
+                        setMenu(open ? null : { id: app.id, up: e.currentTarget.getBoundingClientRect().bottom + 280 > window.innerHeight });
+                    }}
                     aria-label="More actions"
                     aria-expanded={open}
                     className={`grid h-8 w-8 place-items-center rounded-lg border text-white/60 hover:text-white ${open ? 'border-white/15 bg-white/[0.07] text-white' : 'border-transparent'}`}
@@ -1015,11 +1093,11 @@ export default function AdminDashboard() {
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="19" cy="12" r="1.8" /></svg>
                 </button>
                 {open && (
-                    <div className="absolute right-0 top-10 z-30 w-56 rounded-xl border border-white/15 bg-[#1b1b21] p-1.5 shadow-2xl shadow-black/60">
+                    <div className={`absolute right-0 z-50 w-56 rounded-xl ${menu?.up ? 'bottom-10' : 'top-10'} border border-white/15 bg-[#1b1b21] p-1.5 shadow-2xl shadow-black/60`}>
                         <button className={item} onClick={act(() => setSelectedId(app.id))}>Details</button>
                         {app.status === 'PENDING' && <button className={item} onClick={act(() => handleDecline(app))}>Decline…</button>}
                         {kindEditable(app) && <button className={item} onClick={act(() => setSelectedId(app.id))}>{app.role === 'Venue' ? 'Radio station…' : 'Set promoter type…'}</button>}
-                        <button className={item} onClick={act(() => { navigator.clipboard?.writeText(app.email).catch(() => {}); })}>Copy email</button>
+                        <button className={item} onClick={act(() => copyEmail(app.email))}>Copy email</button>
                         <div className="mx-1 my-1.5 border-t border-white/10" />
                         <button className={`${item} flex justify-between`} onClick={act(() => handleRemoveRow(app))}>Remove row <span className="text-xs text-white/35">not GDPR</span></button>
                         <button className={`${item} text-red-400`} onClick={act(() => handleDeleteGdpr(app))}>Delete account (GDPR)…</button>
@@ -1074,7 +1152,7 @@ export default function AdminDashboard() {
         if (st === 'PENDING') return box('Next step: decision', (
             <div className="flex gap-2">
                 <div className="flex-1">{primaryButton(app, 'panel')}</div>
-                <button onClick={() => handleDecline(app)} className="h-10 flex-1 rounded-lg border border-white/15 text-sm uppercase tracking-wider text-white/80 hover:bg-white/5" style={HEAD}>Decline</button>
+                <button onClick={() => handleDecline(app)} disabled={busyId !== null} className="h-10 flex-1 rounded-lg border border-white/15 text-sm uppercase tracking-wider text-white/80 hover:bg-white/5 disabled:opacity-50" style={HEAD}>Decline</button>
             </div>
         ));
         if (st === 'APPROVED') return box('Next step: invitation', (
@@ -1096,6 +1174,9 @@ export default function AdminDashboard() {
                             ))}
                         </select>
                         </label>
+                        {keepsAccess(app) ? (
+                            <p className="text-sm text-white/55">This email already has an account: it keeps its current access.</p>
+                        ) : (
                         <label className="flex cursor-pointer items-center gap-2 text-sm text-white/70" title="Unticked: profile, verification and public page now; the app opens at launch">
                             <input
                                 type="checkbox"
@@ -1104,6 +1185,7 @@ export default function AdminDashboard() {
                             />
                             Full access now (friend)
                         </label>
+                        )}
                     </>
                 )}
                 {kindEditor(app)}
@@ -1128,11 +1210,11 @@ export default function AdminDashboard() {
 
     const links = (app: Application) => {
         const out: [string, string][] = [];
-        if (app.instagram) out.push(['Instagram', `https://instagram.com/${app.instagram.replace('@', '')}`]);
-        if (app.resident_advisor?.trim()) out.push(['Resident Advisor', app.resident_advisor.startsWith('http') ? app.resident_advisor : `https://ra.co/dj/${convertToRASlug(app.resident_advisor || app.profile_name)}`]);
-        if (app.soundcloud) out.push(['SoundCloud', app.soundcloud.startsWith('http') ? app.soundcloud : `https://soundcloud.com/${app.soundcloud}`]);
-        if (app.website) out.push(['Website', withHttp(app.website)]);
-        if (app.linkedin) out.push(['LinkedIn', withHttp(app.linkedin)]);
+        if (app.instagram?.trim()) out.push(['Instagram', instagramUrl(app.instagram)]);
+        if (app.resident_advisor?.trim()) out.push(['Resident Advisor', profileUrl(app.resident_advisor, /ra\.co|residentadvisor\.net/i, raProfileUrl)]);
+        if (app.soundcloud?.trim()) out.push(['SoundCloud', profileUrl(app.soundcloud, /soundcloud\.com/i, h => `https://soundcloud.com/${h}`)]);
+        if (app.website?.trim()) out.push(['Website', withHttp(app.website)]);
+        if (app.linkedin?.trim()) out.push(['LinkedIn', profileUrl(app.linkedin, /linkedin\.com/i, h => `https://www.linkedin.com/in/${h}`)]);
         return out;
     };
 
@@ -1160,7 +1242,7 @@ export default function AdminDashboard() {
                             {kind && <span className={CHIP}>{kind}</span>}
                             <span className={CHIP}>{STATUS_LABELS[app.status] || app.status}</span>
                             <span className={CHIP} title={[mediumLabel(app.attribution), referrerLabel(app.attribution)].filter(Boolean).join(' · ') || undefined}>
-                                {sourceKey(app.attribution) === DIRECT ? 'Direct' : sourceLabel(app.attribution)}
+                                {sourceText(app)}
                             </span>
                         </div>
                         {app.application_type === 'ADD_PROFILE' && <div className="mt-1.5 flex flex-wrap gap-1.5">{addProfileTag(app)}</div>}
@@ -1282,12 +1364,12 @@ export default function AdminDashboard() {
                             <div className="mb-3.5 rounded-xl border border-white/[0.08] bg-white/[0.03] px-4 py-3">
                                 <div className="flex flex-col gap-3 md:flex-row md:items-center">
                                     <div className="flex-1 text-sm text-white/55">
-                                        <span className="font-semibold text-white">{stats.approved} approved</span> ready for their invitation.
-                                        <span className="block text-xs text-white/35">One email per second with each row&apos;s package; already-invited rows are skipped, so it is safe to re-run.</span>
+                                        <span className="font-semibold text-white">{stats.approved} approved</span> ready for their invitation, across all roles and campaigns.
+                                        <span className="block text-xs text-white/35">Ignores the filters above. One email per second with each row&apos;s package; already-invited rows are skipped, so it is safe to re-run.</span>
                                     </div>
                                     <button
                                         onClick={handleInviteAll}
-                                        disabled={!!bulk?.running || stats.approved === 0}
+                                        disabled={!!bulk?.running || busyId !== null || stats.approved === 0}
                                         className="h-9 whitespace-nowrap rounded-lg bg-infrared px-4 text-sm uppercase tracking-wider text-white disabled:cursor-not-allowed disabled:opacity-40"
                                         style={HEAD}
                                     >
@@ -1296,7 +1378,9 @@ export default function AdminDashboard() {
                                 </div>
 
                                 {bulk && (() => {
-                                    const count = (s: BulkResult['status']) => bulk.results.filter(r => r.status === s).length;
+                                    const tally: Partial<Record<BulkResult['status'], number>> = {};
+                                    for (const r of bulk.results) tally[r.status] = (tally[r.status] || 0) + 1;
+                                    const count = (s: BulkResult['status']) => tally[s] || 0;
                                     const problems = bulk.results.filter(r => r.status !== 'invited' && r.status !== 'skipped');
                                     const pct = bulk.total ? Math.round((bulk.results.length / bulk.total) * 100) : 0;
                                     return (
@@ -1356,6 +1440,7 @@ export default function AdminDashboard() {
                         ) : (
                             <>
                                 {isDesktop ? (
+                                <div className="overflow-x-auto">
                                 <table className="w-full border-collapse">
                                     <thead>
                                         <tr className="text-left text-[11px] uppercase tracking-widest text-white/35">
@@ -1373,7 +1458,12 @@ export default function AdminDashboard() {
                                             return (
                                                 <tr
                                                     key={app.id}
+                                                    tabIndex={0}
+                                                    aria-selected={on}
                                                     onClick={() => setSelectedId(app.id)}
+                                                    onKeyDown={(e) => {
+                                                        if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); setSelectedId(app.id); }
+                                                    }}
                                                     className={`cursor-pointer transition-colors duration-500 ${on || flashId === app.id ? 'bg-infrared/[0.07]' : 'hover:bg-white/[0.03]'}`}
                                                 >
                                                     <td className={`${TD} ${on ? 'shadow-[inset_2px_0_0_#FF3366]' : ''}`}>
@@ -1393,7 +1483,7 @@ export default function AdminDashboard() {
                                                     <td className={`${TD} hidden whitespace-nowrap text-sm text-white/40 2xl:table-cell`}>{app.city}{app.country ? `, ${app.country}` : ''}</td>
                                                     <td className={`${TD} hidden whitespace-nowrap text-sm text-white/40 lg:table-cell`}>
                                                         {timeAgo(app.created_at)}
-                                                        <div className="text-xs text-white/35">{sourceKey(app.attribution) === DIRECT ? 'Direct' : sourceLabel(app.attribution)}</div>
+                                                        <div className="text-xs text-white/35">{sourceText(app)}</div>
                                                     </td>
                                                     <td className={`${TD} whitespace-nowrap`}>{statusCell(app)}</td>
                                                     <td className="border-b border-white/[0.08] py-2.5 pl-2.5">
@@ -1404,6 +1494,7 @@ export default function AdminDashboard() {
                                         })}
                                     </tbody>
                                 </table>
+                                </div>
                                 ) : (
                                 <div>
                                     {filteredApplications.map((app) => (
@@ -1419,7 +1510,7 @@ export default function AdminDashboard() {
                                                     <span className="truncate font-semibold">{nameOf(app)}</span>
                                                 </div>
                                                 <div className="truncate text-xs text-white/40">
-                                                    {[app.role, kindLabel(app), app.city, filter === 'all' || filter === 'invited' ? STATUS_LABELS[app.status] : timeAgo(app.created_at)].filter(Boolean).join(' · ')}
+                                                    {[app.role, kindLabel(app), filter === 'invited' ? null : app.city, filter === 'all' ? STATUS_LABELS[app.status] : filter === 'invited' ? `invited ${timeAgo(app.invited_at)}` : timeAgo(app.created_at)].filter(Boolean).join(' · ')}
                                                 </div>
                                                 {app.application_type === 'ADD_PROFILE' && <div className="mt-1 flex flex-wrap gap-1">{addProfileTag(app)}</div>}
                                             </div>
@@ -1436,9 +1527,9 @@ export default function AdminDashboard() {
 
                 {/* Detail: beside the list on wide screens, a sheet on phones and tablets */}
                 {view === 'applications' && selected && (
-                    <div className="fixed inset-0 z-40 lg:static lg:z-auto lg:w-[380px] lg:flex-none">
+                    <div className="fixed inset-0 z-40 lg:static lg:z-auto lg:w-[380px] lg:flex-none" {...(isWide ? {} : { role: 'dialog', 'aria-modal': true, 'aria-label': nameOf(selected) })}>
                         <div className="absolute inset-0 bg-black/60 lg:hidden" onClick={() => setSelectedId(null)} />
-                        <div className="absolute inset-x-0 bottom-0 top-10 overflow-y-auto rounded-t-2xl border-t border-white/15 bg-[#121216] px-4 pb-10 pt-3 md:left-auto md:top-0 md:w-[420px] md:rounded-none md:border-l md:border-t-0 md:px-5 md:pt-6 lg:sticky lg:bottom-auto lg:h-screen lg:w-full lg:border-white/[0.08]">
+                        <div key={selected.id} ref={sheetRef} tabIndex={-1} className="absolute inset-x-0 bottom-0 top-10 overflow-y-auto outline-none rounded-t-2xl border-t border-white/15 bg-[#121216] px-4 pb-10 pt-3 md:left-auto md:top-0 md:w-[420px] md:rounded-none md:border-l md:border-t-0 md:px-5 md:pt-6 lg:sticky lg:bottom-auto lg:h-screen lg:w-full lg:border-white/[0.08]">
                             <div className="mx-auto mb-3 h-1 w-10 rounded bg-white/15 md:hidden" />
                             {detail(selected)}
                         </div>
@@ -1467,14 +1558,20 @@ export default function AdminDashboard() {
 
             {/* Phone menu: every view, verification, notifications, log out */}
             {phoneMenu && (
-                <div className="fixed inset-0 z-50 md:hidden">
+                <div className="fixed inset-0 z-50 md:hidden" role="dialog" aria-modal="true" aria-label="Admin menu">
                     <div className="absolute inset-0 bg-black/60" onClick={() => setPhoneMenu(false)} />
-                    <div className="absolute inset-x-0 bottom-0 rounded-t-2xl border-t border-white/15 bg-[#121216] px-3 pb-8 pt-3">
+                    <div ref={phoneMenuRef} tabIndex={-1} className="absolute inset-x-0 bottom-0 rounded-t-2xl outline-none border-t border-white/15 bg-[#121216] px-3 pb-8 pt-3">
                         <div className="mx-auto mb-3 h-1 w-10 rounded bg-white/15" />
                         {(Object.keys(VIEWS) as (keyof typeof VIEWS)[]).map(navItem)}
                         {verificationLink}
                         <div className="mt-3 flex items-center justify-between border-t border-white/10 px-3 pt-4">{navFooter}</div>
                     </div>
+                </div>
+            )}
+
+            {toast && (
+                <div role="status" className="fixed inset-x-0 bottom-24 z-50 mx-auto w-fit rounded-lg border border-white/15 bg-[#1b1b21] px-4 py-2 text-sm text-white shadow-2xl shadow-black/60 md:bottom-8">
+                    {toast}
                 </div>
             )}
         </div>

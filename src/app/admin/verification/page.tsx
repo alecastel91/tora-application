@@ -1,6 +1,7 @@
 "use client";
 
 import { timeAgo } from "../timeAgo";
+import { instagramUrl } from "../instagramUrl";
 import { ROLE_COLORS } from "@/lib/roleColors";
 
 import { useState, useEffect, useCallback } from "react";
@@ -27,14 +28,6 @@ interface PendingProfile {
 }
 
 
-function instagramUrl(handle: string): string {
-    const clean = handle
-        .trim()
-        .replace(/^https?:\/\/(www\.)?instagram\.com\//, "")
-        .replace(/^@/, "")
-        .split(/[/?#]/)[0];
-    return `https://instagram.com/${clean}`;
-}
 
 export default function VerificationQueue() {
     const [authed, setAuthed] = useState<boolean | null>(null);
