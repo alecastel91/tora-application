@@ -13,6 +13,7 @@ import { roleColor } from "@/lib/roleColors";
 import { normLang } from "@/lib/langCode";
 import { timeAgo } from "./timeAgo";
 import { roleName } from "@/lib/roleName";
+import { noProfileReason } from "@/lib/noProfileReason";
 import { isRadio as isRadioKind, inviteRole as inviteRoleOf, inviteKind as inviteKindOf } from "@/lib/promoterKind";
 import { instagramUrl } from "./instagramUrl";
 import { raProfileUrl } from "@/lib/publicProfile";
@@ -767,9 +768,7 @@ export default function AdminDashboard() {
                 }
             }
             if (noProfile) {
-                // The backend makes no profile when the account already holds the role,
-                // is at the profile limit, or the pre-create failed (backend log).
-                alert(`No new ${role} profile was made for ${application.email} (role already on the account, profile limit, or a backend error). The row is marked invited` +
+                alert(`No new ${role} profile was made for ${application.email} (${noProfileReason(createdBody?.preCreateSkipped)}). The row is marked invited` +
                     (application.application_type === 'ADD_PROFILE' ? '; no email was sent.' : emailOk ? '; the invitation email went out.' : '.'));
             }
             afterRowAction(application.id, 'INVITED', row);
