@@ -398,7 +398,7 @@ export function ApplicationForm({ onSubmit, onStepChange }: ApplicationFormProps
     const NON_PROFILE_PATHS = ['direct', 'p', 'reel', 'reels', 'stories', 'explore', 'tv', 'accounts'];
     const normalizeInstagram = (raw: string): string | null => {
         let v = raw.trim().replace(/^@+/, '');
-        v = v.replace(/^https?:\/\//i, '').replace(/^www\./i, '');
+        v = v.replace(/^https?:\/\//i, '').replace(/^(?:www|m)\./i, '');
         const onInstagram = /^(?:instagram\.com|instagr\.am)\//i.test(v);
         v = v.replace(/^(?:instagram\.com|instagr\.am)\//i, '');
         v = v.split(/[?#]/)[0].replace(/\/+$/, '');
@@ -445,9 +445,14 @@ export function ApplicationForm({ onSubmit, onStepChange }: ApplicationFormProps
         // A draft saved before the promoter type existed can reach this step
         // without one: back to the step that asks for it.
         if (role === 'Promoter' && !promoterKind) {
+            setLoading(false);
+            if (lockRef.current) return;
+            lockRef.current = true;
             setDirection(-1);
             setStep(1);
-            setLoading(false);
+            releaseLock();
+            // After the step animation: put the applicant on the missing field.
+            setTimeout(() => document.getElementById('promoter-kind')?.focus(), 450);
             return;
         }
 

@@ -196,10 +196,12 @@ export async function POST(request: Request) {
         throw new Error(`Invitation ${code} saved but waitlist update failed: ${err?.error || patchRes.statusText}`);
       }
 
-      // An added profile the backend did not make (the account already holds
-      // this role): no "profile approved" email for a profile that isn't there.
-      if (row.application_type === 'ADD_PROFILE' && created?.preCreated === null) {
-        results.push({ id: row.id, name, email, status: 'invited_no_profile', code, error: `Account already has a ${role} profile; no email sent` });
+      // The backend made no profile: the account already holds this role, is
+      // at the profile limit, or the pre-create failed (backend log). An added
+      // profile gets no "profile approved" email for a profile that isn't there.
+      const noProfile = created?.preCreated === null;
+      if (row.application_type === 'ADD_PROFILE' && noProfile) {
+        results.push({ id: row.id, name, email, status: 'invited_no_profile', code, error: `No new ${role} profile was made (role already on the account, profile limit, or a backend error); no email sent` });
         continue;
       }
 
@@ -222,9 +224,11 @@ export async function POST(request: Request) {
             lang: row.language,
           });
 
-      results.push(emailResult.ok
-        ? { id: row.id, name, email, status: 'invited', code }
-        : { id: row.id, name, email, status: 'invited_email_failed', code, error: emailResult.error });
+      results.push(!emailResult.ok
+        ? { id: row.id, name, email, status: 'invited_email_failed', code, error: noProfile ? `${emailResult.error}; also no ${role} profile was made` : emailResult.error }
+        : noProfile
+          ? { id: row.id, name, email, status: 'invited_no_profile', code, error: `No ${role} profile was made (role already on the account, profile limit, or a backend error); the invitation email went out` }
+          : { id: row.id, name, email, status: 'invited', code });
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       console.error('[admin/send-invitations-bulk]', row.id, message);

@@ -706,6 +706,7 @@ export default function AdminDashboard() {
             });
 
             // Send email based on application type
+            let emailOk = false;
             if (application.application_type === 'ADD_PROFILE' && !noProfile) {
                 // Add Profile: send "profile approved" email (no code needed)
                 fetch('/api/send-add-profile-approved', {
@@ -733,7 +734,6 @@ export default function AdminDashboard() {
                 // saved in the backend, so a silent email failure would leave a
                 // founding member with a code that never arrives and the admin
                 // believing it sent. On failure, show the code to relay by hand.
-                let emailOk = false;
                 let emailDetail = '';
                 try {
                     const emailRes = await fetch('/api/send-invitation', {
@@ -767,8 +767,10 @@ export default function AdminDashboard() {
                 }
             }
             if (noProfile) {
-                alert(`No new ${role} profile was added: ${application.email}'s account already has one. The row is marked invited` +
-                    (application.application_type === 'ADD_PROFILE' ? '; no email was sent.' : '; the invitation email went out.'));
+                // The backend makes no profile when the account already holds the role,
+                // is at the profile limit, or the pre-create failed (backend log).
+                alert(`No new ${role} profile was made for ${application.email} (role already on the account, profile limit, or a backend error). The row is marked invited` +
+                    (application.application_type === 'ADD_PROFILE' ? '; no email was sent.' : emailOk ? '; the invitation email went out.' : '.'));
             }
             afterRowAction(application.id, 'INVITED', row);
         } catch (err) {
@@ -865,7 +867,8 @@ export default function AdminDashboard() {
     // panelLabel spells it out in the detail.
     const primaryAction = (a: Application): { label: string; panelLabel: string; run: () => void; disabled?: boolean; quiet?: boolean } | null => {
         // Nothing else goes out while a row action or Invite all is sending.
-        const busy = busyId !== null || !!bulk?.running;
+        // A promoter type still saving would be read stale by the invite.
+        const busy = busyId !== null || !!bulk?.running || savingKindId !== null;
         const sending = busyId === a.id;
         if (a.status === 'PENDING') return { label: 'Approve', panelLabel: 'Approve', run: () => handleApprove(a), disabled: busy };
         if (a.status === 'APPROVED') return { label: sending ? 'Sending…' : 'Invite', panelLabel: sending ? 'Sending…' : 'Send invitation', run: () => handleSendInvitation(a), disabled: busy };
@@ -878,10 +881,11 @@ export default function AdminDashboard() {
     // counts follow them too. Typing in search filters a beat behind.
     const query = useDeferredValue(searchQuery).toLowerCase();
     const inTabs = useMemo(() => applications.filter(app =>
-        (roleFilter === 'all' || app.role?.toLowerCase() === roleFilter)
+        // A radio station ticked on a Venue row joins as a Promoter: it shows under both.
+        (roleFilter === 'all' || app.role?.toLowerCase() === roleFilter || inviteRole(app).toLowerCase() === roleFilter)
         // I3: campaign source / campaign, composed with the rest
         && matchesAttribution(app.attribution, sourceFilter, campaignFilter)
-        && (!query || [app.profile_name, app.first_name, app.last_name, app.email, app.role, app.city]
+        && (!query || [app.profile_name, app.first_name, app.last_name, app.email, app.role, app.city, isRadio(app) ? 'radio station' : null]
             .some(v => v?.toLowerCase().includes(query)))
     ), [applications, roleFilter, sourceFilter, campaignFilter, query]);
     const filteredApplications = useMemo(
@@ -1134,7 +1138,7 @@ export default function AdminDashboard() {
             <select
                 aria-label="Promoter type"
                 value={app.promoter_kind || ''}
-                disabled={savingKindId === app.id}
+                disabled={savingKindId === app.id || busyId !== null || !!bulk?.running}
                 onChange={(e) => handlePromoterKind(app, e.target.value || null)}
                 className={fieldClass}
             >
@@ -1153,7 +1157,7 @@ export default function AdminDashboard() {
                 <input
                     type="checkbox"
                     checked={isRadio(app)}
-                    disabled={savingKindId === app.id}
+                    disabled={savingKindId === app.id || busyId !== null || !!bulk?.running}
                     onChange={(e) => handlePromoterKind(app, e.target.checked ? 'RADIO' : null)}
                 />
                 Radio station (joins as a Promoter)
@@ -1415,7 +1419,7 @@ export default function AdminDashboard() {
                                                 <span className="text-white">{count('invited')} sent</span>
                                                 {count('skipped') > 0 && <span>{count('skipped')} skipped (already handled)</span>}
                                                 {count('invited_email_failed') > 0 && <span className="text-white">{count('invited_email_failed')} invited but email failed</span>}
-                                                {count('invited_no_profile') > 0 && <span className="text-white">{count('invited_no_profile')} invited, account already had that profile</span>}
+                                                {count('invited_no_profile') > 0 && <span className="text-white">{count('invited_no_profile')} invited, no new profile made</span>}
                                                 {count('failed') > 0 && <span className="text-red-400">{count('failed')} failed</span>}
                                                 {!bulk.running && <button onClick={() => setBulk(null)} className="underline hover:text-white">dismiss</button>}
                                             </div>

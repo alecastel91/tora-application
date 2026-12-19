@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { DAY_MONTH_YEAR } from './timeAgo';
 
 /**
  * Referral rewards (tora-backend utils/referralReward): one free month for a
@@ -23,7 +24,7 @@ const RANK: Record<string, number> = { REVIEW: 0, HELD: 1, CONFIRMED: 2, VOID: 3
 const TONE: Record<string, string> = {
   REVIEW: 'text-amber-300', HELD: 'text-blue-300', CONFIRMED: 'text-emerald-300', VOID: 'text-white/40',
 };
-const day = (v: string | null) => (v ? new Date(v).toLocaleDateString() : '—');
+const day = (v: string | null) => (v && !Number.isNaN(Date.parse(v)) ? DAY_MONTH_YEAR.format(new Date(v)) : '—');
 const who = (p: Person, fallback?: string | null) => (p ? `${p.name || '—'} · ${p.email}` : fallback ? `${fallback} · account deleted` : '—');
 
 export function ReferralRewardsView() {
@@ -35,7 +36,10 @@ export function ReferralRewardsView() {
   // Only the latest load may write: a quick filter change must not be
   // overwritten by the slower answer for the previous one.
   const seq = useRef(0);
-  const load = async (f = filter) => {
+  // The filter on screen now, not the one captured when an action started.
+  const filterRef = useRef(filter);
+  filterRef.current = filter;
+  const load = async (f = filterRef.current) => {
     const mine = ++seq.current;
     setError(null);
     try {
@@ -46,12 +50,13 @@ export function ReferralRewardsView() {
       setRewards([...(data.rewards as Reward[])].sort((a, b) => (RANK[a.status] ?? 9) - (RANK[b.status] ?? 9)));
     } catch (e) { if (mine === seq.current) setError(e instanceof Error ? e.message : 'Failed to load'); }
   };
-  // Reload whenever the filter changes; load only calls state setters.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+  // Reload whenever the filter changes.
   useEffect(() => { load(filter); }, [filter]);
 
   const act = async (r: Reward, action: 'void' | 'approve') => {
-    const what = action === 'void' ? 'Cancel this reward' : 'Approve this reward (it goes back into the 14-day hold)';
+    // Approving keeps the original date: 14 days after the payment, or the next daily check if that has passed.
+    const when = Date.parse(r.confirmAt) > Date.now() ? `on ${day(r.confirmAt)}` : 'at the next daily check';
+    const what = action === 'void' ? 'Cancel this reward' : `Approve this reward (it confirms ${when} unless the payment is refunded)`;
     if (busy || !confirm(`${what}?\n\nInviter: ${who(r.inviter)}\nFriend: ${who(r.referee, r.refereeName)}`)) return;
     setBusy(r.id);
     try {
@@ -59,7 +64,11 @@ export function ReferralRewardsView() {
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
       await load();
-    } catch (e) { alert(`Not done: ${e instanceof Error ? e.message : e}`); } finally { setBusy(null); }
+    } catch (e) {
+      alert(`Not done: ${e instanceof Error ? e.message : e}`);
+      // Someone may have changed it meanwhile (409): show what it is now.
+      await load();
+    } finally { setBusy(null); }
   };
 
   return (
