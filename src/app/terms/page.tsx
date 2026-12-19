@@ -54,6 +54,18 @@ export default function Terms() {
                         {t('terms_subscriptions_text')}
                     </p>
 
+                    <h3 className="text-white font-semibold text-lg mt-8 font-tech">{t('terms_referral_title')}</h3>
+                    <p>
+                        {t('terms_referral_intro')}
+                    </p>
+                    <ul className="list-disc pl-6 space-y-2">
+                        <li>{t('terms_referral_item1')}</li>
+                        <li>{t('terms_referral_item2')}</li>
+                        <li>{t('terms_referral_item3')}</li>
+                        <li>{t('terms_referral_item4')}</li>
+                        <li>{t('terms_referral_item5')}</li>
+                    </ul>
+
                     <h3 className="text-white font-semibold text-lg mt-8 font-tech">{t('terms_conduct_title')}</h3>
                     <p>
                         {t('terms_conduct_intro')}
