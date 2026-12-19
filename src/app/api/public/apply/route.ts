@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { kindAllowed } from "@/lib/promoterKind";
 import { createClient } from "@supabase/supabase-js";
 import { checkLimit, clientIp, recordEvent } from "@/lib/security";
 
@@ -75,6 +76,10 @@ export async function POST(request: Request) {
   }
   if (!row.email) {
     return NextResponse.json({ error: "Invalid request" }, { status: 400 });
+  }
+  // A promoter kind only as the form offers it; anything else is dropped.
+  if (row.promoter_kind !== undefined) {
+    if (!kindAllowed(typeof row.role === "string" ? row.role : null, row.promoter_kind)) row.promoter_kind = null;
   }
 
   // M7. An unreachable counter lets the application through — losing a real

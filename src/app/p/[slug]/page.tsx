@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { roleName } from "@/lib/roleName";
 import Image from "next/image";
 import Link from "next/link";
 import { notFound, permanentRedirect } from "next/navigation";
@@ -43,8 +44,7 @@ async function load(raw: string): Promise<PublicProfile> {
 }
 
 const place = (p: { city: string | null; country: string | null }) => [p.city, p.country].filter(Boolean).join(", ");
-const roleLabel = (p: PublicProfile) =>
-  isRadioStation(p) ? "Radio station" : p.role.charAt(0) + p.role.slice(1).toLowerCase();
+const roleLabel = (p: PublicProfile) => (isRadioStation(p) ? "Radio station" : roleName(p.role));
 // Role dot colours = the app's (tora-app utils/roles.js); the button each role's page offers.
 const ROLE = {
   ARTIST: { label: "artist", color: ROLE_COLORS.ARTIST, cta: "book" },
@@ -161,15 +161,24 @@ export default async function PublicProfilePage({ params }: Params) {
   const pressPhotos = p.pressPhotos;
 
   // Search engines get the same facts the page shows, nothing more.
+  const radio = isRadioStation(p);
+  const isPlace = p.role === "VENUE" || radio;
+  const placeLd = where ? { "@type": "Place", name: where } : undefined;
   const jsonLd = {
     "@context": "https://schema.org",
-    "@type": p.role === "VENUE" ? "MusicVenue" : isRadioStation(p) ? "RadioStation" : p.role === "PROMOTER" ? "Organization" : "Person",
+    // MusicGroup covers solo musicians too, and is the type that takes genres.
+    "@type": radio ? "RadioStation" : (({ VENUE: "MusicVenue", PROMOTER: "Organization", ARTIST: "MusicGroup" } as Record<string, string>)[p.role] ?? "Person"),
     name: p.name,
     url,
     image: p.photo || undefined,
     description: p.bio || p.bioLong || undefined,
-    homeLocation: where ? { "@type": "Place", name: where } : undefined,
-    genre: p.genres.length ? p.genres : undefined,
+    // Each type with the properties schema.org gives it: places an address,
+    // organisations (MusicGroup included) a location, people a home location;
+    // genres only on MusicGroup. Undefined fields drop out of the JSON.
+    address: isPlace && (p.city || p.country) ? { "@type": "PostalAddress", addressLocality: p.city || undefined, addressCountry: p.country || undefined } : undefined,
+    location: !isPlace && p.role !== "AGENT" ? placeLd : undefined,
+    homeLocation: !isPlace && p.role === "AGENT" ? placeLd : undefined,
+    genre: p.role === "ARTIST" && p.genres.length ? p.genres : undefined,
     sameAs: links.map((l) => l.href),
   };
 
@@ -180,7 +189,7 @@ export default async function PublicProfilePage({ params }: Params) {
     <div className="flex flex-col gap-2.5">
       <div className="pp-label flex items-center gap-2 font-[family-name:var(--font-space-grotesk)] text-[11px] uppercase tracking-[0.16em] text-[#B9B9C6]">
         <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: role.color }} aria-hidden="true" />
-        <T k={isRadioStation(p) ? "radio" : role.label} />{where && ` · ${where}`}
+        <T k={radio ? "radio" : role.label} />{where && ` · ${where}`}
       </div>
       <div className="flex items-center gap-2.5">
         <h1 className="m-0 font-[family-name:var(--font-space-grotesk)] text-[38px] font-bold leading-none tracking-[-0.01em] text-[#F4F4F6] md:text-[44px]">{p.name}</h1>

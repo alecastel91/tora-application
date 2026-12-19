@@ -13,6 +13,7 @@ import { trackEvent } from "@/lib/plausible";
 import { reportLostApplication } from "@/lib/reportFailure";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { normLang } from "@/lib/langCode";
+import { PROMOTER_KINDS, isRadio, inviteRole } from "@/lib/promoterKind";
 
 // Create a dummy Supabase client with placeholder values for build time
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://dummy.supabase.co';
@@ -235,8 +236,6 @@ interface ApplicationFormProps {
     onStepChange?: (step: number) => void;
 }
 
-// The app's promoterKind values (tora-app AddProfileScreen / artistPage.promoter*).
-const PROMOTER_KINDS = ['PERSON', 'BRAND', 'RADIO'];
 
 export function ApplicationForm({ onSubmit, onStepChange }: ApplicationFormProps) {
     const { t, language } = useLanguage();
@@ -318,7 +317,7 @@ export function ApplicationForm({ onSubmit, onStepChange }: ApplicationFormProps
                 if (d.agencyName) setAgencyName(d.agencyName);
                 if (d.linkedin) setLinkedin(d.linkedin);
                 if (d.venueCapacity) setVenueCapacity(d.venueCapacity);
-                if (PROMOTER_KINDS.includes(d.promoterKind)) setPromoterKind(d.promoterKind);
+                if ((PROMOTER_KINDS as readonly string[]).includes(d.promoterKind)) setPromoterKind(d.promoterKind);
                 if (d.website) setWebsite(d.website);
                 if (d.acceptedPrivacy) setAcceptedPrivacy(true);
             }
@@ -340,8 +339,8 @@ export function ApplicationForm({ onSubmit, onStepChange }: ApplicationFormProps
         try { localStorage.setItem(DRAFT_KEY, JSON.stringify({ t: Date.now(), v: draftSnapshot })); } catch { /* storage unavailable — non-fatal */ }
     }, [hydrated, draftSnapshot]);
 
-    const isRadio = (role === 'Venue' || role === 'Promoter') && promoterKind === 'RADIO';
-    const submitRole = isRadio ? 'Promoter' : role;
+    const radio = isRadio(role, promoterKind);
+    const submitRole = inviteRole(role, promoterKind);
 
     // Notify parent component when step changes
     useEffect(() => {
@@ -443,6 +442,15 @@ export function ApplicationForm({ onSubmit, onStepChange }: ApplicationFormProps
             return;
         }
 
+        // A draft saved before the promoter type existed can reach this step
+        // without one: back to the step that asks for it.
+        if (role === 'Promoter' && !promoterKind) {
+            setDirection(-1);
+            setStep(1);
+            setLoading(false);
+            return;
+        }
+
         // Instagram is required for every role and anchors verification.
         const instagramHandle = normalizeInstagram(instagram);
         if (!instagramHandle) {
@@ -461,62 +469,62 @@ export function ApplicationForm({ onSubmit, onStepChange }: ApplicationFormProps
                     process.env.NEXT_PUBLIC_SUPABASE_URL &&
                     process.env.NEXT_PUBLIC_SUPABASE_URL !== 'https://placeholder.supabase.co';
 
+                // ACCEPTANCE CRITERIA (never lose an application)
+                //   N1. The row is built ONCE and reused, so the fallback
+                //       path can never send something different.
+                //   N2. Two ways to post it. The browser writes straight to
+                //       supabase.co; many corporate networks block that host
+                //       outright, so on failure we post to our OWN origin
+                //       (/api/public/apply) which writes it server-side from
+                //       Vercel, outside the customer's firewall.
+                //   N3. The confirmation screen is shown ONLY when a row was
+                //       really written. Before this, a blocked network showed
+                //       "Application received" for an application that never
+                //       existed, and the applicant waited for an invitation
+                //       that was never coming.
+                //   N4. On total failure the applicant stays on the form with
+                //       a visible message and can press submit again.
+                const applicationRow = {
+                    phone_number: `${countryCode} ${phoneNumber}`,
+                    role: submitRole,
+                    first_name: firstName,
+                    last_name: lastName,
+                    profile_name: profileName,
+                    email: cleanEmail,
+                    zone,
+                    country,
+                    city,
+                    genres: collectGenres().join(', '),
+                    instagram: instagramHandle,
+                    resident_advisor: residentAdvisor || null,
+                    soundcloud: soundcloud || null,
+                    agency_name: agencyName || null,
+                    website: website || null,
+                    linkedin: linkedin || null,
+                    venue_capacity: radio ? null : venueCapacity || null,
+                    // Promoters only, so the other roles keep the exact insert they had.
+                    ...(submitRole === 'Promoter' ? { promoter_kind: promoterKind || null } : {}),
+                    // ACCEPTANCE CRITERIA (attribution on the insert)
+                    //   E1. One extra nullable column on the SAME insert
+                    //       that already happens. No new request, no new
+                    //       round trip, nothing else in the payload moves.
+                    //   E2. null whenever there is no live campaign, when
+                    //       storage is blocked, or when the entry expired.
+                    //       "Direct" is a perfectly normal outcome.
+                    //   E3. Cannot fail the application: the helper never
+                    //       throws, and the DB trigger nulls anything it
+                    //       dislikes rather than rejecting the row.
+                    attribution: attributionForSubmit(),
+                    // A member's invite link (?ref=<code>); the backend credits it on approval.
+                    referral_code: referralForSubmit(),
+                    // The site language the applicant used: their TORA emails follow it.
+                    language: normLang(language),
+                };
+
                 if (hasSupabaseConfig) {
                     // Get environment mode and determine table name
                     const envMode = process.env.NEXT_PUBLIC_ENV_MODE || 'production';
                     const tableName = envMode === 'test' ? 'waitlist_test' : 'waitlist';
-
-                    // ACCEPTANCE CRITERIA (never lose an application)
-                    //   N1. The row is built ONCE and reused, so the fallback
-                    //       path can never send something different.
-                    //   N2. Two ways to post it. The browser writes straight to
-                    //       supabase.co; many corporate networks block that host
-                    //       outright, so on failure we post to our OWN origin
-                    //       (/api/public/apply) which writes it server-side from
-                    //       Vercel, outside the customer's firewall.
-                    //   N3. The confirmation screen is shown ONLY when a row was
-                    //       really written. Before this, a blocked network showed
-                    //       "Application received" for an application that never
-                    //       existed, and the applicant waited for an invitation
-                    //       that was never coming.
-                    //   N4. On total failure the applicant stays on the form with
-                    //       a visible message and can press submit again.
-                    const applicationRow = {
-                            phone_number: `${countryCode} ${phoneNumber}`,
-                            role: submitRole,
-                            first_name: firstName,
-                            last_name: lastName,
-                            profile_name: profileName,
-                            email: cleanEmail,
-                            zone,
-                            country,
-                            city,
-                            genres: collectGenres().join(', '),
-                            instagram: instagramHandle,
-                            resident_advisor: residentAdvisor || null,
-                            soundcloud: soundcloud || null,
-                            agency_name: agencyName || null,
-                            website: website || null,
-                            linkedin: linkedin || null,
-                            venue_capacity: isRadio ? null : venueCapacity || null,
-                            // Promoters only, so the other roles keep the exact insert they had.
-                            ...(submitRole === 'Promoter' ? { promoter_kind: promoterKind || null } : {}),
-                            // ACCEPTANCE CRITERIA (attribution on the insert)
-                            //   E1. One extra nullable column on the SAME insert
-                            //       that already happens. No new request, no new
-                            //       round trip, nothing else in the payload moves.
-                            //   E2. null whenever there is no live campaign, when
-                            //       storage is blocked, or when the entry expired.
-                            //       "Direct" is a perfectly normal outcome.
-                            //   E3. Cannot fail the application: the helper never
-                            //       throws, and the DB trigger nulls anything it
-                            //       dislikes rather than rejecting the row.
-                            attribution: attributionForSubmit(),
-                            // A member's invite link (?ref=<code>); the backend credits it on approval.
-                            referral_code: referralForSubmit(),
-                            // The site language the applicant used: their TORA emails follow it.
-                            language: normLang(language),
-                    };
 
                     // N2, first way: straight from the browser.
                     const { error: dbError } = await supabase.from(tableName).insert([applicationRow]);
@@ -581,25 +589,7 @@ export function ApplicationForm({ onSubmit, onStepChange }: ApplicationFormProps
                     // Local dev without Supabase: unchanged behaviour.
                     saved = true;
                     // Log form data to console instead (for testing without Supabase)
-                    console.log("Supabase not configured. Form data:", {
-                        phone_number: `${countryCode} ${phoneNumber}`,
-                        role,
-                        first_name: firstName,
-                        last_name: lastName,
-                        profile_name: profileName,
-                        email,
-                        zone,
-                        country,
-                        city,
-                        genres: collectGenres().join(', '),
-                        instagram: instagramHandle,
-                        resident_advisor: residentAdvisor || null,
-                        soundcloud: soundcloud || null,
-                        agency_name: agencyName || null,
-                        website: website || null,
-                        linkedin: linkedin || null,
-                        venue_capacity: venueCapacity || null,
-                    });
+                    console.log("Supabase not configured. Form data:", applicationRow);
                 }
 
                 setLoading(false);
@@ -909,7 +899,7 @@ export function ApplicationForm({ onSubmit, onStepChange }: ApplicationFormProps
                                         <InfraredInput
                                             label=""
                                             placeholder={
-                                                isRadio ? t('radio_station_name') :
+                                                radio ? t('radio_station_name') :
                                                 role === 'Artist' ? t('artist_name') :
                                                 role === 'Promoter' ? t('promoter_event_name') :
                                                 role === 'Venue' ? t('venue_name') :
@@ -927,13 +917,13 @@ export function ApplicationForm({ onSubmit, onStepChange }: ApplicationFormProps
                                                 <label className="flex items-center justify-center gap-3 text-white/60 text-xs md:text-sm cursor-pointer" style={{ fontFamily: 'var(--font-space-grotesk), var(--font-rajdhani), sans-serif' }}>
                                                     <input
                                                         type="checkbox"
-                                                        checked={isRadio}
+                                                        checked={radio}
                                                         onChange={(e) => setPromoterKind(e.target.checked ? 'RADIO' : '')}
                                                         className="w-4 h-4 accent-infrared cursor-pointer"
                                                     />
                                                     {t('radio_station_check')}
                                                 </label>
-                                                {isRadio && <p className="text-white/40 text-xs tracking-wide text-center">{t('radio_station_note')}</p>}
+                                                {radio && <p className="text-white/40 text-xs tracking-wide text-center">{t('radio_station_note')}</p>}
                                             </div>
                                         )}
                                     </div>
@@ -1376,7 +1366,7 @@ export function ApplicationForm({ onSubmit, onStepChange }: ApplicationFormProps
                                         {/* Venue: Capacity + Website (a radio has no capacity) */}
                                         {role === 'Venue' && (
                                             <>
-                                                {!isRadio && <InfraredInput
+                                                {!radio && <InfraredInput
                                                     label=""
                                                     type="text"
                                                     inputMode="numeric"

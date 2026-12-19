@@ -12,6 +12,8 @@ import { AdminPushToggle, isStandalone } from "./AdminPushToggle";
 import { roleColor } from "@/lib/roleColors";
 import { normLang } from "@/lib/langCode";
 import { timeAgo } from "./timeAgo";
+import { roleName } from "@/lib/roleName";
+import { isRadio as isRadioKind, inviteRole as inviteRoleOf, inviteKind as inviteKindOf } from "@/lib/promoterKind";
 import { instagramUrl } from "./instagramUrl";
 import { raProfileUrl } from "@/lib/publicProfile";
 import {
@@ -48,7 +50,7 @@ type BulkResult = {
     id: string;
     name: string;
     email: string;
-    status: 'invited' | 'invited_email_failed' | 'skipped' | 'failed';
+    status: 'invited' | 'invited_email_failed' | 'invited_no_profile' | 'skipped' | 'failed';
     code?: string;
     error?: string;
 };
@@ -111,31 +113,41 @@ export interface Application {
 // Applicants type emails with stray spaces and capitals; compare them the way login does.
 const normEmail = (e?: string | null) => (e || "").trim().toLowerCase();
 
-// Emails that already have an account (an INVITED or SIGNED_UP row), with how many such rows.
+// The rows that hold an account (INVITED or SIGNED_UP), by email.
 const hasAccountStatus = (a: Application) => a.status === "INVITED" || a.status === "SIGNED_UP";
-function accountEmailCounts(all: Application[]): Map<string, number> {
-    const counts = new Map<string, number>();
+type AccountRows = Map<string, Application[]>;
+function accountRows(all: Application[]): AccountRows {
+    const rows: AccountRows = new Map();
     for (const a of all) {
         const email = normEmail(a.email);
-        if (email && hasAccountStatus(a)) counts.set(email, (counts.get(email) || 0) + 1);
+        if (!email || !hasAccountStatus(a)) continue;
+        const list = rows.get(email);
+        if (list) list.push(a); else rows.set(email, [a]);
     }
-    return counts;
+    return rows;
 }
 
-// Another row with this email has an account (the row itself does not count).
-const otherAccount = (app: Application, counts: Map<string, number>) =>
-    (counts.get(normEmail(app.email)) || 0) - (hasAccountStatus(app) ? 1 : 0) > 0;
+// The other account rows for this email (the row itself does not count).
+const othersOnAccount = (app: Application, accounts: AccountRows) =>
+    (accounts.get(normEmail(app.email)) || []).filter(o => o.id !== app.id);
 
-function addProfileAccountMatches(app: Application, counts: Map<string, number>): boolean {
-    return !!app.existing_user_id && otherAccount(app, counts);
+function addProfileAccountMatches(app: Application, accounts: AccountRows): boolean {
+    return !!app.existing_user_id && othersOnAccount(app, accounts).length > 0;
 }
 
 // Status tabs, in order; ?filter= deep links pick one of them.
 const FILTERS = ['pending', 'approved', 'invited', 'signed_up', 'declined', 'all'];
 const STATUS_LABELS: Record<string, string> = { PENDING: 'Pending', APPROVED: 'Approved', INVITED: 'Invited', SIGNED_UP: 'Signed up', DECLINED: 'Declined' };
 const filterLabel = (f: string) => (f === 'all' ? 'All' : STATUS_LABELS[f.toUpperCase()]);
-// A row with no status is a pending one: normalised once, as rows arrive.
-const withStatus = (r: Application): Application => ({ ...r, status: r.status || 'PENDING' });
+// Promoter kind: the applicant's choice on the form, or the admin's on the row
+// (saved on the row). The rule itself lives in lib/promoterKind.
+const isRadio = (a: Application) => isRadioKind(a.role, a.promoter_kind);
+const inviteRole = (a: Application) => inviteRoleOf(a.role, a.promoter_kind);
+const inviteKind = (a: Application) => inviteKindOf(a.role, a.promoter_kind);
+
+// Normalised once, as rows arrive: no status is a pending row, and the app's
+// "PROMOTER" reads as the website's "Promoter".
+const withStatus = (r: Application): Application => ({ ...r, status: r.status || 'PENDING', role: roleName(r.role) });
 
 // Until launch the backend saves STANDARD as FOUNDING (and the email says
 // Founding). At launch, drop the note.
@@ -221,11 +233,7 @@ export default function AdminDashboard() {
     // Pre-launch: invitations are PROFILE_ONLY unless ticked as a founder exception (friends).
     const [fullAccess, setFullAccess] = useState<Record<string, boolean>>({});
     const accessFor = (id: string) => (fullAccess[id] ? 'FULL' : 'PROFILE_ONLY');
-    // Promoter kind: the applicant's choice on the form, or the admin's on the row (saved on the row).
-    const isRadio = (a: Application) => (a.role === 'Promoter' || a.role === 'Venue') && a.promoter_kind === 'RADIO';
     const [savingKindId, setSavingKindId] = useState<string | null>(null);
-    const inviteRole = (a: Application) => (isRadio(a) ? 'Promoter' : a.role);
-    const inviteKind = (a: Application) => (inviteRole(a) === 'Promoter' ? a.promoter_kind || undefined : undefined);
     const [view, setView] = useState<keyof typeof VIEWS>('applications');
     // Insights stays mounted once opened, so its numbers and open lists survive a tab switch.
     const [insightsOpened, setInsightsOpened] = useState(false);
@@ -602,7 +610,7 @@ export default function AdminDashboard() {
             // the mismatch anyway, so this is about not letting it go out by
             // reflex — see addProfileAccountMatches.
             if (application.application_type === 'ADD_PROFILE'
-                && !addProfileAccountMatches(application, accountEmails)) {
+                && !addProfileAccountMatches(application, accounts)) {
                 const proceed = confirm(
                     `⚠️ This "Additional Profile" row points at an existing account, but no account for ${application.email} ` +
                     `was found in the waitlist.\n\nAnyone can write that field on the apply form. ` +
@@ -614,21 +622,19 @@ export default function AdminDashboard() {
             // Check if this email already has an account in the backend.
             // The full waitlist is already loaded; filter client-side so we
             // don't hit the server for what we already have.
-            if (!application.existing_user_id && otherAccount(application, accountEmails)) {
-                const existing = applications.find(
-                    (a) => normEmail(a.email) === normEmail(application.email)
-                        && a.id !== application.id
-                        && (a.status === 'INVITED' || a.status === 'SIGNED_UP')
+            const role = inviteRole(application);
+            const existing = othersOnAccount(application, accounts)[0];
+            if (roleOnAccount(application, role)) {
+                if (!confirm(`⚠️ This account already has a ${role} profile, so this invitation will not create another one.\n\nSend anyway?`)) return;
+            } else if (!application.existing_user_id && existing) {
+                const proceed = confirm(
+                    `⚠️ ${application.email} already has an account (${existing.status}, ${existing.role}).\n\n` +
+                    `This will add a new ${role} profile to their existing account.\n\n` +
+                    `Continue?`
                 );
-                if (existing) {
-                    const proceed = confirm(
-                        `⚠️ ${application.email} already has an account (${existing.status}, ${existing.role}).\n\n` +
-                        `This will add a new ${application.role} profile to their existing account.\n\n` +
-                        `Continue?`
-                    );
-                    if (!proceed) return;
-                }
+                if (!proceed) return;
             }
+
             // Profile-only is for brand-new accounts; an existing account keeps its access level.
             const accessLevel = keepsAccess(application) ? undefined : accessFor(application.id);
             const requestedPackage = invitationPackages[application.id] || 'STANDARD';
@@ -680,7 +686,11 @@ export default function AdminDashboard() {
             // The access the member really got (FULL after the launch switch): the email follows it.
             // The access and package the member really got: before launch the backend
             // turns STANDARD into FOUNDING, and the email must follow what it saved.
-            const created = (await backendRes.json().catch(() => ({})))?.invitation;
+            const createdBody = await backendRes.json().catch(() => ({}));
+            const created = createdBody?.invitation;
+            // The backend made no profile (the account already holds this role):
+            // the invitation still stands, so the row is saved as INVITED below.
+            const noProfile = createdBody?.preCreated === null;
             const grantedAccess: string | undefined = created?.accessLevel || accessLevel;
             const grantedPackage: string = created?.couponPackage || requestedPackage;
 
@@ -696,7 +706,7 @@ export default function AdminDashboard() {
             });
 
             // Send email based on application type
-            if (application.application_type === 'ADD_PROFILE') {
+            if (application.application_type === 'ADD_PROFILE' && !noProfile) {
                 // Add Profile: send "profile approved" email (no code needed)
                 fetch('/api/send-add-profile-approved', {
                     method: 'POST',
@@ -717,7 +727,7 @@ export default function AdminDashboard() {
                         }
                     })
                     .catch(err => console.log('Email error:', err));
-            } else {
+            } else if (application.application_type !== 'ADD_PROFILE') {
                 // New user: send invitation email with code. AWAIT it and
                 // surface the result (F8-01) — the invitation + code are already
                 // saved in the backend, so a silent email failure would leave a
@@ -756,6 +766,10 @@ export default function AdminDashboard() {
                     );
                 }
             }
+            if (noProfile) {
+                alert(`No new ${role} profile was added: ${application.email}'s account already has one. The row is marked invited` +
+                    (application.application_type === 'ADD_PROFILE' ? '; no email was sent.' : '; the invitation email went out.'));
+            }
             afterRowAction(application.id, 'INVITED', row);
         } catch (err) {
             console.error('Error sending invitation:', err);
@@ -776,7 +790,7 @@ export default function AdminDashboard() {
         // Unverified ADD_PROFILE rows never go out in a batch — they need a
         // human look first, so they stay behind for the per-row button.
         const approved = allApproved.filter(
-            a => a.application_type !== 'ADD_PROFILE' || addProfileAccountMatches(a, accountEmails)
+            a => a.application_type !== 'ADD_PROFILE' || addProfileAccountMatches(a, accounts)
         );
         const held = allApproved.length - approved.length;
         if (approved.length === 0) {
@@ -839,7 +853,10 @@ export default function AdminDashboard() {
         && a.application_type !== 'ADD_PROFILE' && (a.reminder_count ?? 0) < 3;
     // An email that already has an account keeps its access level: the
     // invitation sends none (see handleSendInvitation).
-    const keepsAccess = (a: Application) => !!a.existing_user_id || a.application_type === 'ADD_PROFILE' || otherAccount(a, accountEmails);
+    const keepsAccess = (a: Application) => !!a.existing_user_id || a.application_type === 'ADD_PROFILE' || othersOnAccount(a, accounts).length > 0;
+    // The account behind this email already holds a profile in this role (an
+    // invited or signed-up row): the backend then adds no second one.
+    const roleOnAccount = (a: Application, role: string) => othersOnAccount(a, accounts).some(o => inviteRole(o) === role);
     const accessText = (a: Application, short = false) => (keepsAccess(a) ? (short ? 'keeps access' : 'keeps their current access') : fullAccess[a.id] ? (short ? 'full access' : 'full now (friend)') : (short ? 'profile only' : 'profile only until launch'));
     // The promoter type (or a Venue's radio tick) is set on approved rows, before the invitation goes out.
     const kindEditable = (a: Application) => (a.role === 'Promoter' || a.role === 'Venue') && a.status === 'APPROVED';
@@ -906,7 +923,7 @@ export default function AdminDashboard() {
     // I1: derived from the loaded rows, so new campaigns appear on their own.
     const sourceOptions = useMemo(() => distinctSources(applications), [applications]);
     const campaignOptions = useMemo(() => distinctCampaigns(applications), [applications]);
-    const accountEmails = useMemo(() => accountEmailCounts(applications), [applications]);
+    const accounts = useMemo(() => accountRows(applications), [applications]);
 
     // Status counts over every row (header, sidebar, Invite all) and over the
     // filtered rows (tabs), one pass each.
@@ -1006,7 +1023,7 @@ export default function AdminDashboard() {
     const kindLabel = (app: Application) => (isRadio(app) ? 'Radio station' : app.role === 'Promoter' ? PROMOTER_KIND_LABELS[app.promoter_kind || ''] : undefined);
 
     const addProfileTag = (app: Application) => app.application_type === 'ADD_PROFILE' && (
-        addProfileAccountMatches(app, accountEmails) ? (
+        addProfileAccountMatches(app, accounts) ? (
             <span className={`${TAG} border-white/15 text-white/50`}>Additional profile</span>
         ) : (
             <span
@@ -1128,6 +1145,10 @@ export default function AdminDashboard() {
             </select>
         );
         return (
+            <>
+            {roleOnAccount(app, 'Promoter') && (
+                <p className="text-sm text-white/55">Their account seems to have a Promoter profile already: as a radio station no new profile would be added.</p>
+            )}
             <label className="flex cursor-pointer items-center gap-2 text-sm text-white/70" title="Joins as a Promoter of kind radio station">
                 <input
                     type="checkbox"
@@ -1137,6 +1158,7 @@ export default function AdminDashboard() {
                 />
                 Radio station (joins as a Promoter)
             </label>
+            </>
         );
     };
 
@@ -1393,6 +1415,7 @@ export default function AdminDashboard() {
                                                 <span className="text-white">{count('invited')} sent</span>
                                                 {count('skipped') > 0 && <span>{count('skipped')} skipped (already handled)</span>}
                                                 {count('invited_email_failed') > 0 && <span className="text-white">{count('invited_email_failed')} invited but email failed</span>}
+                                                {count('invited_no_profile') > 0 && <span className="text-white">{count('invited_no_profile')} invited, account already had that profile</span>}
                                                 {count('failed') > 0 && <span className="text-red-400">{count('failed')} failed</span>}
                                                 {!bulk.running && <button onClick={() => setBulk(null)} className="underline hover:text-white">dismiss</button>}
                                             </div>
@@ -1400,7 +1423,7 @@ export default function AdminDashboard() {
                                                 <div className="mt-3 max-h-48 divide-y divide-white/5 overflow-y-auto rounded border border-white/10 text-xs">
                                                     {problems.map(r => (
                                                         <div key={r.id} className="flex flex-col gap-1 px-3 py-2 md:flex-row md:items-center md:gap-3">
-                                                            <span className={r.status === 'failed' ? 'text-red-400' : 'text-white'}>{r.status === 'failed' ? 'FAILED' : 'EMAIL FAILED'}</span>
+                                                            <span className={r.status === 'failed' ? 'text-red-400' : 'text-white'}>{r.status === 'failed' ? 'FAILED' : r.status === 'invited_no_profile' ? 'NO NEW PROFILE' : 'EMAIL FAILED'}</span>
                                                             <span className="text-white">{r.name}</span>
                                                             <span className="text-white/50">{r.email}</span>
                                                             {r.code && <span className="font-mono text-white/70">{r.code}</span>}

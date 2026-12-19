@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { randomBytes } from 'crypto';
 import { isUuid } from '../_lib';
+import { isRadio, inviteRole, inviteKind } from '@/lib/promoterKind';
 import { sendInvitationEmail, sendAddProfileApprovedEmail } from '@/lib/invitationEmail';
 
 /**
@@ -26,7 +27,7 @@ import { sendInvitationEmail, sendAddProfileApprovedEmail } from '@/lib/invitati
  *
  * Body:  { env: 'production' | 'test', items: [{ id, couponPackage?, accessLevel? }] }
  *        accessLevel: 'FULL' for a founder exception; anything else = PROFILE_ONLY (pre-launch).
- * Reply: { results: [{ id, name, email, status: 'invited'|'invited_email_failed'|'skipped'|'failed', code?, error? }] }
+ * Reply: { results: [{ id, name, email, status: 'invited'|'invited_email_failed'|'invited_no_profile'|'skipped'|'failed', code?, error? }] }
  */
 
 export const maxDuration = 60;
@@ -65,7 +66,7 @@ type Result = {
   id: string;
   name: string;
   email: string;
-  status: 'invited' | 'invited_email_failed' | 'skipped' | 'failed';
+  status: 'invited' | 'invited_email_failed' | 'invited_no_profile' | 'skipped' | 'failed';
   code?: string;
   error?: string;
 };
@@ -136,9 +137,9 @@ export async function POST(request: Request) {
     const couponPackage = (item.couponPackage || 'STANDARD').toUpperCase();
     const accessLevel = row.application_type === 'ADD_PROFILE' ? undefined : item.accessLevel === 'FULL' ? 'FULL' : 'PROFILE_ONLY';
     // Promoters carry their kind; a radio that applied under Venue joins as a Promoter of kind RADIO.
-    const radio = row.promoter_kind === 'RADIO' && (row.role === 'Promoter' || row.role === 'Venue');
-    const role = radio ? 'Promoter' : row.role;
-    const promoterKind = role === 'Promoter' ? row.promoter_kind || undefined : undefined;
+    const radio = isRadio(row.role, row.promoter_kind);
+    const role = inviteRole(row.role, row.promoter_kind);
+    const promoterKind = inviteKind(row.role, row.promoter_kind);
 
     try {
       // 1. Invitation record on the backend
@@ -193,6 +194,13 @@ export async function POST(request: Request) {
       if (!patchRes.ok) {
         const err = await patchRes.json().catch(() => ({}));
         throw new Error(`Invitation ${code} saved but waitlist update failed: ${err?.error || patchRes.statusText}`);
+      }
+
+      // An added profile the backend did not make (the account already holds
+      // this role): no "profile approved" email for a profile that isn't there.
+      if (row.application_type === 'ADD_PROFILE' && created?.preCreated === null) {
+        results.push({ id: row.id, name, email, status: 'invited_no_profile', code, error: `Account already has a ${role} profile; no email sent` });
+        continue;
       }
 
       // 3. Email
