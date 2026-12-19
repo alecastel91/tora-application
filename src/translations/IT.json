@@ -19,6 +19,7 @@
   "radio_station_name": "Nome della radio",
   "radio_station_note": "Su TORA il tuo profilo radio avrà il ruolo Promoter e sarà mostrato con la dicitura Radio",
   "promoter_kind_label": "Sei",
+  "promoter_kind_choose": "Scegli…",
   "promoter_kind_person": "Un promoter (persona)",
   "promoter_kind_brand": "Un brand di serate",
   "promoter_kind_radio": "Una radio",

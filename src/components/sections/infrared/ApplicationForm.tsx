@@ -887,26 +887,24 @@ export function ApplicationForm({ onSubmit, onStepChange }: ApplicationFormProps
                                             className="text-center text-sm md:text-base py-5 font-tech"
                                         />
                                         {role === 'Promoter' && (
-                                            <fieldset className="w-full space-y-3 pt-2">
-                                                <legend className="w-full text-center text-white/60 text-xs uppercase tracking-[0.15em] mb-3 font-tech">{t('promoter_kind_label')}</legend>
-                                                {PROMOTER_KINDS.map((k) => (
-                                                    <label
-                                                        key={k}
-                                                        className={`flex items-center justify-center gap-3 border px-4 py-3 text-xs md:text-sm cursor-pointer transition-colors font-tech ${promoterKind === k ? 'border-infrared text-white' : 'border-white/20 text-white/60 hover:border-white/40'}`}
+                                            <div className="w-full space-y-2 pt-2">
+                                                <label htmlFor="promoter-kind" className="block text-center text-white/60 text-xs uppercase tracking-[0.15em] font-tech">{t('promoter_kind_label')}</label>
+                                                <div className="relative">
+                                                    <select
+                                                        id="promoter-kind"
+                                                        value={promoterKind}
+                                                        onChange={(e) => setPromoterKind(e.target.value)}
+                                                        required
+                                                        className={`w-full appearance-none rounded-xl px-10 py-5 bg-[rgba(10,10,10,0.85)] backdrop-blur-lg border border-white/10 text-center [text-align-last:center] text-sm md:text-base font-tech transition-all duration-200 focus:outline-none focus:border-white/30 cursor-pointer ${promoterKind ? 'text-gray-200' : 'text-gray-500'}`}
                                                     >
-                                                        <input
-                                                            type="radio"
-                                                            name="promoter_kind"
-                                                            value={k}
-                                                            checked={promoterKind === k}
-                                                            onChange={() => setPromoterKind(k)}
-                                                            required
-                                                            className="w-4 h-4 accent-infrared cursor-pointer"
-                                                        />
-                                                        {t(`promoter_kind_${k.toLowerCase()}`)}
-                                                    </label>
-                                                ))}
-                                            </fieldset>
+                                                        <option value="" disabled className="bg-black">{t('promoter_kind_choose')}</option>
+                                                        {PROMOTER_KINDS.map((k) => (
+                                                            <option key={k} value={k} className="bg-black text-white">{t(`promoter_kind_${k.toLowerCase()}`)}</option>
+                                                        ))}
+                                                    </select>
+                                                    <svg className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-white/40" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9" /></svg>
+                                                </div>
+                                            </div>
                                         )}
                                         <InfraredInput
                                             label=""

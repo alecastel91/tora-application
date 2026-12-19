@@ -19,6 +19,7 @@
   "radio_station_name": "라디오 방송국 이름",
   "radio_station_note": "TORA에서는 라디오 방송국 프로필이 프로모터로 등록되며 '라디오 방송국'으로 표시됩니다",
   "promoter_kind_label": "구분",
+  "promoter_kind_choose": "선택…",
   "promoter_kind_person": "프로모터(개인)",
   "promoter_kind_brand": "파티 브랜드",
   "promoter_kind_radio": "라디오 방송국",

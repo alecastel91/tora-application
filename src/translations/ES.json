@@ -19,6 +19,7 @@
   "radio_station_name": "Nombre de la radio",
   "radio_station_note": "En TORA, tu perfil de emisora de radio tendrá el rol de Promotor y se mostrará con la etiqueta Emisora de radio",
   "promoter_kind_label": "Eres",
+  "promoter_kind_choose": "Elegir…",
   "promoter_kind_person": "Un promotor (persona)",
   "promoter_kind_brand": "Una marca de fiestas",
   "promoter_kind_radio": "Una emisora de radio",
