@@ -24,9 +24,8 @@ import { sendInvitationEmail, sendAddProfileApprovedEmail } from '@/lib/invitati
  *
  * Session-gated by src/proxy.ts (/api/admin/:path*).
  *
- * Body:  { env: 'production' | 'test', items: [{ id, couponPackage?, accessLevel?, radio? }] }
+ * Body:  { env: 'production' | 'test', items: [{ id, couponPackage?, accessLevel? }] }
  *        accessLevel: 'FULL' for a founder exception; anything else = PROFILE_ONLY (pre-launch).
- *        radio: the admin's radio-station tick (true/false); absent = the row's own promoter_kind.
  * Reply: { results: [{ id, name, email, status: 'invited'|'invited_email_failed'|'skipped'|'failed', code?, error? }] }
  */
 
@@ -89,7 +88,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Server misconfigured: BACKEND_API_URL or INVITATION_API_KEY missing' }, { status: 500 });
   }
 
-  let body: { env?: string; items?: { id: string; couponPackage?: string; accessLevel?: string; radio?: boolean }[] };
+  let body: { env?: string; items?: { id: string; couponPackage?: string; accessLevel?: string }[] };
   try {
     body = await request.json();
   } catch {
@@ -136,10 +135,10 @@ export async function POST(request: Request) {
     const code = makeCode();
     const couponPackage = (item.couponPackage || 'STANDARD').toUpperCase();
     const accessLevel = row.application_type === 'ADD_PROFILE' ? undefined : item.accessLevel === 'FULL' ? 'FULL' : 'PROFILE_ONLY';
-    // A radio station joins as a Promoter of kind RADIO, even from a Venue row.
-    const radio = typeof item.radio === 'boolean' ? item.radio : row.promoter_kind === 'RADIO';
-    const role = radio && (row.role === 'Promoter' || row.role === 'Venue') ? 'Promoter' : row.role;
-    const promoterKind = role === 'Promoter' && radio ? 'RADIO' : undefined;
+    // A radio station (the row's promoter_kind) joins as a Promoter of kind RADIO, even from a Venue row.
+    const radio = row.promoter_kind === 'RADIO' && (row.role === 'Promoter' || row.role === 'Venue');
+    const role = radio ? 'Promoter' : row.role;
+    const promoterKind = radio ? 'RADIO' : undefined;
 
     try {
       // 1. Invitation record on the backend

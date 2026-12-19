@@ -157,10 +157,9 @@ export default function AdminDashboard() {
     // Pre-launch: invitations are PROFILE_ONLY unless ticked as a founder exception (friends).
     const [fullAccess, setFullAccess] = useState<Record<string, boolean>>({});
     const accessFor = (id: string) => (fullAccess[id] ? 'FULL' : 'PROFILE_ONLY');
-    // Radio station: the applicant's own tick, unless the admin changed it on the row.
-    const [radioOverride, setRadioOverride] = useState<Record<string, boolean>>({});
-    const isRadio = (a: Application) =>
-        (a.role === 'Promoter' || a.role === 'Venue') && (radioOverride[a.id] ?? a.promoter_kind === 'RADIO');
+    // Radio station: the applicant's tick on the form, or the admin's on the row (saved on the row).
+    const isRadio = (a: Application) => (a.role === 'Promoter' || a.role === 'Venue') && a.promoter_kind === 'RADIO';
+    const [savingRadioId, setSavingRadioId] = useState<string | null>(null);
     const inviteRole = (a: Application) => (isRadio(a) ? 'Promoter' : a.role);
     const [view, setView] = useState<keyof typeof VIEWS>('applications');
     // Insights stays mounted once opened, so its numbers and open lists survive a tab switch.
@@ -314,6 +313,18 @@ export default function AdminDashboard() {
         const data = await res.json();
         if (!res.ok) throw new Error(data?.error || `HTTP ${res.status}`);
         return data.row;
+    };
+
+    const handleRadioToggle = async (application: Application, radio: boolean) => {
+        setSavingRadioId(application.id);
+        try {
+            const row = await patchWaitlistRow(application.id, { promoter_kind: radio ? 'RADIO' : null });
+            setApplications(prev => prev.map(a => (a.id === application.id ? { ...a, ...row } : a)));
+        } catch (e) {
+            alert(`Could not save the radio station setting: ${e instanceof Error ? e.message : String(e)}`);
+        } finally {
+            setSavingRadioId(null);
+        }
     };
 
     const handleApprove = async (application: Application) => {
@@ -673,7 +684,7 @@ export default function AdminDashboard() {
         )) return;
 
         setBulk({ running: true, total: approved.length, results: [] });
-        const queue = approved.map(a => ({ id: a.id, couponPackage: invitationPackages[a.id] || 'STANDARD', accessLevel: a.application_type === 'ADD_PROFILE' ? undefined : accessFor(a.id), radio: isRadio(a) }));
+        const queue = approved.map(a => ({ id: a.id, couponPackage: invitationPackages[a.id] || 'STANDARD', accessLevel: a.application_type === 'ADD_PROFILE' ? undefined : accessFor(a.id) }));
 
         for (let i = 0; i < queue.length; i += BULK_BATCH) {
             const items = queue.slice(i, i + BULK_BATCH);
@@ -1288,7 +1299,8 @@ export default function AdminDashboard() {
                                                         <input
                                                             type="checkbox"
                                                             checked={isRadio(app)}
-                                                            onChange={(e) => setRadioOverride(prev => ({ ...prev, [app.id]: e.target.checked }))}
+                                                            disabled={savingRadioId === app.id}
+                                                            onChange={(e) => handleRadioToggle(app, e.target.checked)}
                                                         />
                                                         Radio station
                                                     </label>

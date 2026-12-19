@@ -5,7 +5,7 @@ import { NextResponse } from 'next/server';
  * Used by the admin dashboard's approve + send-invitation flows.
  *
  * Query: ?env=production|test
- * Body:  { status?: string, invited_at?: string }
+ * Body:  { status?: string, invited_at?: string, coupon_code?: string, promoter_kind?: 'RADIO' | null }
  */
 export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
