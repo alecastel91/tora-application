@@ -291,6 +291,7 @@ export function ApplicationForm({ onSubmit, onStepChange }: ApplicationFormProps
     const DRAFT_KEY = "tora_application_draft";
     const DRAFT_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000; // discard drafts older than 7 days
     useEffect(() => {
+        let draftRole: string | null = null;
         try {
             const raw = localStorage.getItem(DRAFT_KEY);
             const w = raw ? JSON.parse(raw) : null;
@@ -299,7 +300,7 @@ export function ApplicationForm({ onSubmit, onStepChange }: ApplicationFormProps
             if (fresh) {
                 const d = JSON.parse(w.v);
                 if (typeof d.step === "number") setStep(d.step);
-                if (d.role) setRole(d.role);
+                if (d.role) { setRole(d.role); draftRole = d.role; }
                 if (d.countryCode) setCountryCode(d.countryCode);
                 if (d.phoneNumber) setPhoneNumber(d.phoneNumber);
                 if (d.firstName) setFirstName(d.firstName);
@@ -332,7 +333,10 @@ export function ApplicationForm({ onSubmit, onStepChange }: ApplicationFormProps
             const qRole = APPLY_ROLES.find((r) => r.toLowerCase() === (q.get("role") || "").toLowerCase());
             if (qRole) {
                 setRole(qRole);
-                setStep((s) => Math.max(s, 1));
+                // A draft for another role restarts at the identity step, as
+                // picking a different role card does.
+                if (qRole !== draftRole) { setStep(1); setPromoterKind(''); }
+                else setStep((s) => Math.max(s, 1));
             }
             const qEmail = (q.get("email") || "").trim().toLowerCase();
             if (qEmail.includes("@") && qEmail.length <= 254) {
