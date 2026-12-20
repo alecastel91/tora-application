@@ -410,7 +410,7 @@
     "row.set": "Set",
     "row.fee": "Cachet",
     "button": "Postuler pour répondre",
-    "note": "Rejoindre TORA et répondre aux offres est gratuit. L'offre reste ouverte jusqu'à la date de l'événement, sauf si {{bookerName}} la retire.",
+    "note": "Rejoindre TORA et répondre aux offres est gratuit. L'offre reste ouverte jusqu'au jour de l'événement inclus, sauf si {{bookerName}} la retire.",
     "footReason": "Vous recevez cet e-mail car {{bookerName}} a saisi cette adresse pour vous envoyer une offre de booking. Nous ne vous écrirons plus au sujet de cette offre."
   }
 }

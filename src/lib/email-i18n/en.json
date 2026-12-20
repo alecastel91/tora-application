@@ -570,7 +570,7 @@
     "row.set": "Set",
     "row.fee": "Fee",
     "button": "Apply to answer",
-    "note": "Joining TORA and answering offers is free. The offer stays open until the event date, unless {{bookerName}} withdraws it.",
+    "note": "Joining TORA and answering offers is free. The offer stays open through the day of the event, unless {{bookerName}} withdraws it.",
     "footReason": "You are receiving this because {{bookerName}} entered this address to send you a booking offer. We will not email you about this offer again."
   }
 }

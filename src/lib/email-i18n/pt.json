@@ -410,7 +410,7 @@
     "row.set": "Set",
     "row.fee": "Cachê",
     "button": "Candidate-se para responder",
-    "note": "Entrar na TORA e responder a ofertas é gratuito. A oferta fica aberta até a data do evento, a menos que {{bookerName}} a retire.",
+    "note": "Entrar na TORA e responder a ofertas é gratuito. A oferta fica aberta até o dia do evento, inclusive, a menos que {{bookerName}} a retire.",
     "footReason": "Você está recebendo este email porque {{bookerName}} informou este endereço para enviar uma oferta de booking para você. Não enviaremos outro email sobre esta oferta."
   }
 }

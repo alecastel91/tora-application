@@ -410,7 +410,7 @@
     "row.set": "Set",
     "row.fee": "Cachet",
     "button": "Candidati per rispondere",
-    "note": "Entrare in TORA e rispondere alle offerte è gratuito. L'offerta resta valida fino alla data dell'evento, a meno che {{bookerName}} non la ritiri.",
+    "note": "Entrare in TORA e rispondere alle offerte è gratuito. L'offerta resta valida fino al giorno dell'evento incluso, a meno che {{bookerName}} non la ritiri.",
     "footReason": "Ricevi questa email perché {{bookerName}} ha inserito questo indirizzo per inviarti un'offerta di booking. Non ti scriveremo più per questa offerta."
   }
 }
