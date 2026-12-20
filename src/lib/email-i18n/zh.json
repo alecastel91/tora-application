@@ -395,5 +395,20 @@
     "subject": "{{agentName}} 希望在 TORA 上担任你的经纪人",
     "heading": "{{agentName}} 希望担任你的经纪人",
     "body": "打开 TORA 接受或拒绝。在你回复之前，一切都不会改变。"
+  },
+  "externalOffer": {
+    "subject": "{{bookerName}} 向你发送了演出邀约",
+    "preheader": "你通过 TORA 收到了一份演出邀约。使用此邮箱地址提交申请，获批后即可回复。",
+    "heading": "{{bookerName}} 想邀请你演出",
+    "lead": "{{bookerName}} 通过 TORA 向你发送了这份演出邀约。TORA 是电子音乐产业的邀请制专业网络。如需回复，请使用此邮箱地址申请加入 TORA：申请通过后，即可在应用中查看这份邀约。",
+    "box": "演出邀约",
+    "row.event": "活动",
+    "row.date": "日期",
+    "row.place": "地点",
+    "row.set": "演出时段",
+    "row.fee": "演出费",
+    "button": "申请加入后回复",
+    "note": "加入 TORA 和回复邀约均免费。除非 {{bookerName}} 撤回，否则这份邀约将一直有效至活动当天。",
+    "footReason": "你收到这封邮件，是因为 {{bookerName}} 输入了此邮箱地址向你发送演出邀约。我们不会再就这份邀约给你发送邮件。"
   }
 }

@@ -15,8 +15,10 @@ type FlowState = "globe" | "form" | "confirmation";
 function ApplyFlow() {
   // CTAs link to /apply?start=role to skip the globe intro and land straight
   // on the form's role-selection step; a bare /apply still shows the intro.
+  // A link that already names the role (?role=Artist, from an offer email)
+  // goes straight to the form too.
   const params = useSearchParams();
-  const startAtForm = params.get("start") === "role";
+  const startAtForm = params.get("start") === "role" || !!params.get("role");
   const langParam = (params.get("lang") || "").toUpperCase();
   const { setLanguage } = useLanguage();
   const [view, setView] = useState<FlowState>(startAtForm ? "form" : "globe");

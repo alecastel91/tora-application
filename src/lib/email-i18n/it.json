@@ -395,5 +395,20 @@
     "subject": "{{agentName}} vuole rappresentarti su TORA",
     "heading": "{{agentName}} vuole rappresentarti",
     "body": "Apri TORA per accettare o rifiutare. Finché non rispondi, non cambia nulla."
+  },
+  "externalOffer": {
+    "subject": "{{bookerName}} ti ha inviato un'offerta di booking",
+    "preheader": "Un'offerta di booking tramite TORA. Candidati con questo indirizzo email per rispondere.",
+    "heading": "{{bookerName}} vuole ingaggiarti",
+    "lead": "{{bookerName}} ti ha inviato questa offerta di booking tramite TORA, il network su invito dell'industria della club music. Per rispondere, candidati a TORA con questo indirizzo email: quando la tua candidatura viene accettata, trovi l'offerta nell'app.",
+    "box": "Offerta di booking",
+    "row.event": "Evento",
+    "row.date": "Data",
+    "row.place": "Dove",
+    "row.set": "Set",
+    "row.fee": "Cachet",
+    "button": "Candidati per rispondere",
+    "note": "Entrare in TORA e rispondere alle offerte è gratuito. L'offerta resta valida fino alla data dell'evento, a meno che {{bookerName}} non la ritiri.",
+    "footReason": "Ricevi questa email perché {{bookerName}} ha inserito questo indirizzo per inviarti un'offerta di booking. Non ti scriveremo più per questa offerta."
   }
 }

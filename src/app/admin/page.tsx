@@ -11,7 +11,7 @@ import { ArtistDraftsView, fetchDrafts, type ArtistDraft } from "./ArtistDraftsV
 import { AdminPushToggle, isStandalone } from "./AdminPushToggle";
 import { roleColor } from "@/lib/roleColors";
 import { normLang } from "@/lib/langCode";
-import { timeAgo } from "./timeAgo";
+import { timeAgo, DAY_MONTH_YEAR } from "./timeAgo";
 import { roleName } from "@/lib/roleName";
 import { noProfileReason } from "@/lib/noProfileReason";
 import { isRadio as isRadioKind, inviteRole as inviteRoleOf, inviteKind as inviteKindOf } from "@/lib/promoterKind";
@@ -93,6 +93,9 @@ export interface Application {
     // Written by the website; sanitised again by a DB trigger. See
     // src/lib/attribution.ts and tora-backend/migrations/006_*.sql.
     attribution?: RowAttribution;
+    // Booking offers emailed to this address before the applicant joined,
+    // oldest first (backend). Approving delivers them to the artist's Bookings.
+    external_offers?: { from: string; role: string; date: string }[];
 }
 
 /**
@@ -1038,12 +1041,30 @@ export default function AdminDashboard() {
         )
     );
 
+    const offerTag = (app: Application) => {
+        const offers = app.external_offers;
+        if (!offers?.length) return null;
+        const [first] = offers;
+        // date is the event day (YYYY-MM-DD): read at noon UTC so no timezone moves it.
+        const day = new Date(`${first.date}T12:00:00Z`);
+        const when = Number.isNaN(day.getTime()) ? first.date : DAY_MONTH_YEAR.format(day);
+        return (
+            <span
+                className={`${TAG} border-infrared/40 text-infrared`}
+                title="Approving this application delivers the waiting booking offer to the artist's Bookings"
+            >
+                Offer waiting · {first.from} · {when}{offers.length > 1 ? ` · +${offers.length - 1}` : ''}
+            </span>
+        );
+    };
+
     const extraTags = (app: Application) => {
         const kind = kindLabel(app);
         return (
             <>
                 {kind && <span className={`${TAG} border-white/15 text-white/50`}>{kind}</span>}
                 {addProfileTag(app)}
+                {offerTag(app)}
             </>
         );
     };

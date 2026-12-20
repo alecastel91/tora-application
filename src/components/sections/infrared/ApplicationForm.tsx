@@ -231,6 +231,8 @@ const genresList = [
 
 // Location data
 
+const APPLY_ROLES = ["Artist", "Promoter", "Venue", "Agent"];
+
 interface ApplicationFormProps {
     onSubmit: () => void;
     onStepChange?: (step: number) => void;
@@ -322,6 +324,22 @@ export function ApplicationForm({ onSubmit, onStepChange }: ApplicationFormProps
                 if (d.acceptedPrivacy) setAcceptedPrivacy(true);
             }
         } catch { /* ignore a malformed draft */ }
+        // A booking offer emailed to a non-member links here with
+        // ?role=Artist&email=<address> (plus ?ref, read on submit, and ?offer,
+        // analytics only). The link wins over a saved draft for these two fields.
+        try {
+            const q = new URLSearchParams(window.location.search);
+            const qRole = APPLY_ROLES.find((r) => r.toLowerCase() === (q.get("role") || "").toLowerCase());
+            if (qRole) {
+                setRole(qRole);
+                setStep((s) => Math.max(s, 1));
+            }
+            const qEmail = (q.get("email") || "").trim().toLowerCase();
+            if (qEmail.includes("@") && qEmail.length <= 254) {
+                setEmail(qEmail);
+                setConfirmEmail(qEmail);
+            }
+        } catch { /* no query access — the form just starts empty */ }
         setHydrated(true);
     }, []);
 
@@ -617,7 +635,7 @@ export function ApplicationForm({ onSubmit, onStepChange }: ApplicationFormProps
         }, 1500); // 1.5 second delay to show loading state
     };
 
-    const roles = ["Artist", "Promoter", "Venue", "Agent"];
+    const roles = APPLY_ROLES;
 
     const slideVariants = {
         enter: (dir: number) => ({ x: dir > 0 ? 100 : -100, opacity: 0, scale: 0.95, filter: "blur(10px)" }),

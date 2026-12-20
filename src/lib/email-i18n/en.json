@@ -550,5 +550,25 @@
     "subject": "{{agentName}} wants to represent you on TORA",
     "heading": "{{agentName}} wants to represent you",
     "body": "Open TORA to accept or decline. Nothing changes until you answer."
+  },
+  "externalOffer": {
+    "_meta": [
+      "A booking offer from a member",
+      "A promoter or venue sent a booking offer to an artist not on TORA yet",
+      "backend · main"
+    ],
+    "subject": "{{bookerName}} sent you a booking offer",
+    "preheader": "A booking offer through TORA. Apply with this email address to answer it.",
+    "heading": "{{bookerName}} wants to book you",
+    "lead": "{{bookerName}} sent you this booking offer through TORA, the invite-only network of the club music industry. To answer it, apply to join TORA with this email address: once your application is accepted, the offer is waiting for you in the app.",
+    "box": "Booking offer",
+    "row.event": "Event",
+    "row.date": "Date",
+    "row.place": "Where",
+    "row.set": "Set",
+    "row.fee": "Fee",
+    "button": "Apply to answer",
+    "note": "Joining TORA and answering offers is free. The offer stays open until the event date, unless {{bookerName}} withdraws it.",
+    "footReason": "You are receiving this because {{bookerName}} entered this address to send you a booking offer. We will not email you about this offer again."
   }
 }
