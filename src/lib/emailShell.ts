@@ -60,10 +60,10 @@ export const valueBox = (title: string, value: string, subHtml?: string, align: 
 /** A labelled box of facts, one row each: [label, valueHtml][] (values are not escaped). */
 export const detailsBox = (title: string, rows: [string, string][]) =>
   `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="${C.inset}" style="margin-top:8px;background:${C.inset};border:1px solid ${C.line};border-left:3px solid ${CRIMSON};border-radius:12px;border-collapse:separate;">
-    <tr><td style="padding:18px 20px;">
-      ${p(esc(title), `margin-bottom:10px;font:600 11px/14px ${FONT};letter-spacing:0.14em;text-transform:uppercase;color:${CRIMSON};`)}
+    <tr><td align="left" style="padding:18px 20px;text-align:left;">
+      ${p(esc(title), `margin-bottom:10px;text-align:left;font:600 11px/14px ${FONT};letter-spacing:0.14em;text-transform:uppercase;color:${CRIMSON};`)}
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
-        ${rows.map(([k, v]) => `<tr><td class="dk" valign="top" width="38%" style="padding:4px 12px 4px 0;font:400 13px/19px ${FONT};color:${C.mute};">${esc(k)}</td><td valign="top" style="padding:4px 0;font:600 13px/19px ${FONT};color:${C.text};word-break:break-word;">${v}</td></tr>`).join('')}
+        ${rows.map(([k, v]) => `<tr><td class="dk" align="left" valign="top" width="38%" style="padding:4px 12px 4px 0;text-align:left;font:400 13px/19px ${FONT};color:${C.mute};">${esc(k)}</td><td align="left" valign="top" style="padding:4px 0;text-align:left;font:600 13px/19px ${FONT};color:${C.text};word-break:break-word;">${v}</td></tr>`).join('')}
       </table>
     </td></tr></table>`;
 
