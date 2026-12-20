@@ -215,7 +215,8 @@
     "step2.title": "Configura il tuo profilo",
     "step2.body": "Foto, bio, generi e link: ciò che le persone vedono quando ti trovano.",
     "step3.title": "Verificalo",
-    "step3.body": "Invia un breve messaggio Instagram a @tora.verify per verificare il tuo profilo e sbloccare le offerte e la tua pagina pubblica."
+    "step3.body": "Invia un breve messaggio Instagram a @tora.verify per verificare il tuo profilo e sbloccare le offerte e la tua pagina pubblica.",
+    "step3.bodyAgent": "Conferma l'email della tua agenzia, quella sul dominio del suo sito. Il badge di verifica indica che il profilo è stato verificato."
   },
   "referral": {
     "subject": "{{inviterName}} ti ha invitato su TORA",

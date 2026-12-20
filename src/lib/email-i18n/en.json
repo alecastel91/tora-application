@@ -270,7 +270,8 @@
     "step2.title": "Set up your profile",
     "step2.body": "Photos, bio, genres and links: what people see when they find you.",
     "step3.title": "Verify it",
-    "step3.body": "Send a quick Instagram message to @tora.verify to verify your profile and unlock offers and your public page."
+    "step3.body": "Send a quick Instagram message to @tora.verify to verify your profile and unlock offers and your public page.",
+    "step3.bodyAgent": "Confirm your agency email, the address on your agency website's domain. The verified seal shows that your profile has been verified."
   },
   "referral": {
     "_meta": [

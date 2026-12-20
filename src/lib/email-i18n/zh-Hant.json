@@ -215,7 +215,8 @@
     "step2.title": "設定你的個人檔案",
     "step2.body": "照片、簡介、音樂類型和連結——這些都是其他會員找到你時會看到的內容。",
     "step3.title": "完成驗證",
-    "step3.body": "在 Instagram 上傳送簡短訊息給 @tora.verify，即可驗證你的個人檔案，並解鎖演出邀約和公開頁面。"
+    "step3.body": "在 Instagram 上傳送簡短訊息給 @tora.verify，即可驗證你的個人檔案，並解鎖演出邀約和公開頁面。",
+    "step3.bodyAgent": "確認與你的經紀公司網站同網域的電子郵件。驗證標識表示該檔案已完成身份核驗。"
   },
   "referral": {
     "subject": "{{inviterName}} 邀請你加入 TORA",

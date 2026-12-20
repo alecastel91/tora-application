@@ -215,7 +215,8 @@
     "step2.title": "设置你的档案",
     "step2.body": "照片、简介、曲风和链接：这是别人找到你时看到的内容。",
     "step3.title": "完成验证",
-    "step3.body": "在 Instagram 上给 @tora.verify 发一条简短消息，即可验证你的档案，并解锁邀约和你的公开页面。"
+    "step3.body": "在 Instagram 上给 @tora.verify 发一条简短消息，即可验证你的档案，并解锁邀约和你的公开页面。",
+    "step3.bodyAgent": "确认与你的经纪公司网站同域名的邮箱。验证标识表示该档案已完成身份核验。"
   },
   "referral": {
     "subject": "{{inviterName}} 邀请你加入 TORA",
