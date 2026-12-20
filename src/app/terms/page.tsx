@@ -59,6 +59,7 @@ export default function Terms() {
                         {t('terms_referral_intro')}
                     </p>
                     <ul className="list-disc pl-6 space-y-2">
+                        <li>{t('terms_referral_offer_email')}</li>
                         <li>{t('terms_referral_item1')}</li>
                         <li>{t('terms_referral_item2')}</li>
                         <li>{t('terms_referral_item3')}</li>
