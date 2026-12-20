@@ -35,7 +35,8 @@
     "role.AGENT": "エージェント",
     "role.PROMOTER": "プロモーター",
     "role.VENUE": "ヴェニュー",
-    "signoff.team": "TORA チーム"
+    "signoff.team": "TORA チーム",
+    "note.draftClaimed": "このプロフィールは{{agentName}}さんが作成しました。ご自身で有効化していない場合は、TORAのログイン画面からすぐにパスワードを再設定してください。"
   },
   "applicationReceived": {
     "subject": "お申し込みを受け付けました - TORA",

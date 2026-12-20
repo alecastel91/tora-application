@@ -35,7 +35,8 @@
     "role.AGENT": "经纪人",
     "role.PROMOTER": "主办方",
     "role.VENUE": "场地",
-    "signoff.team": "TORA 团队"
+    "signoff.team": "TORA 团队",
+    "note.draftClaimed": "这个档案是 {{agentName}} 为你创建的。如果不是你本人激活的，请立即在 TORA 登录页面重置密码。"
   },
   "applicationReceived": {
     "subject": "申请已收到 - TORA",

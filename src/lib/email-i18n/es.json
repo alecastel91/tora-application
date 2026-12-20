@@ -35,7 +35,8 @@
     "role.AGENT": "agente",
     "role.PROMOTER": "promotor",
     "role.VENUE": "venue",
-    "signoff.team": "El equipo de TORA"
+    "signoff.team": "El equipo de TORA",
+    "note.draftClaimed": "{{agentName}} ha preparado este perfil para ti. Si no lo activaste tú, restablece tu contraseña ahora desde la página de inicio de sesión de TORA."
   },
   "applicationReceived": {
     "subject": "Solicitud recibida - TORA",

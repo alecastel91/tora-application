@@ -40,7 +40,8 @@
     "role.AGENT": "Agent",
     "role.PROMOTER": "Promoter",
     "role.VENUE": "Venue",
-    "signoff.team": "The TORA Team"
+    "signoff.team": "The TORA Team",
+    "note.draftClaimed": "{{agentName}} prepared this profile for you. If you did not activate it yourself, reset your password now from the TORA sign-in page."
   },
   "applicationReceived": {
     "_meta": [

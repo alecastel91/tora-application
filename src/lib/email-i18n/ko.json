@@ -35,7 +35,8 @@
     "role.AGENT": "에이전트",
     "role.PROMOTER": "프로모터",
     "role.VENUE": "베뉴",
-    "signoff.team": "TORA 팀 드림"
+    "signoff.team": "TORA 팀 드림",
+    "note.draftClaimed": "{{agentName}} 님이 이 프로필을 준비했습니다. 직접 활성화하지 않았다면 TORA 로그인 화면에서 지금 바로 비밀번호를 재설정하세요."
   },
   "applicationReceived": {
     "subject": "신청이 접수되었습니다 - TORA",

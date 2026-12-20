@@ -35,7 +35,8 @@
     "role.AGENT": "經紀人",
     "role.PROMOTER": "主辦方",
     "role.VENUE": "場地",
-    "signoff.team": "TORA 團隊"
+    "signoff.team": "TORA 團隊",
+    "note.draftClaimed": "這份檔案是 {{agentName}} 為你建立的。若你並未親自啟用此檔案，請立即前往 TORA 登入頁面重設密碼。"
   },
   "applicationReceived": {
     "subject": "申請已收到 - TORA",
