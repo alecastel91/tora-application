@@ -1010,7 +1010,12 @@ export default function AdminDashboard() {
     const verificationLink = (
         <a href="/admin/verification" className="flex w-full items-center justify-between rounded-lg px-3 py-2.5 text-sm uppercase tracking-wider text-white/55 hover:text-white" style={HEAD}>
             Verification
-            {!!verifyPendingCount && <span className="text-xs text-white/40" style={BODY}>{verifyPendingCount}</span>}
+            {/* Profiles waiting for a decision: a crimson count, so it reads as a to-do. */}
+            {!!verifyPendingCount && (
+                <span className="min-w-5 rounded-full bg-infrared px-1.5 text-center text-xs font-semibold leading-5 text-white" style={BODY} aria-label={`${verifyPendingCount} waiting for verification`}>
+                    {verifyPendingCount}
+                </span>
+            )}
         </a>
     );
 
@@ -1597,9 +1602,11 @@ export default function AdminDashboard() {
                         {v === 'moderation' && openReports > 0 && <span className="absolute -top-0.5 right-1 h-2 w-2 rounded-full bg-infrared" />}
                     </button>
                 ))}
-                <button onClick={() => setPhoneMenu(true)} className="flex flex-col items-center gap-1 text-[11px] uppercase tracking-wider text-white/40" style={HEAD}>
+                <button onClick={() => setPhoneMenu(true)} className="relative flex flex-col items-center gap-1 text-[11px] uppercase tracking-wider text-white/40" style={HEAD}>
                     <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.6" /><circle cx="12" cy="12" r="1.6" /><circle cx="19" cy="12" r="1.6" /></svg>
                     More
+                    {/* Verification lives in this menu on phones: the dot says something waits there. */}
+                    {!!verifyPendingCount && <span className="absolute -top-0.5 right-0 h-2 w-2 rounded-full bg-infrared" />}
                 </button>
             </nav>
 
