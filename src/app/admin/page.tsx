@@ -96,6 +96,8 @@ export interface Application {
     // Booking offers emailed to this address before the applicant joined,
     // oldest first (backend). Approving delivers them to the artist's Bookings.
     external_offers?: { from: string; role: string; date: string }[];
+    // What Standard gives this person (backend standardPackage): FOUNDING / LAUNCH / STANDARD.
+    standard_package?: string;
 }
 
 /**
@@ -155,8 +157,8 @@ const withStatus = (r: Application): Application => ({ ...r, status: r.status ||
 
 // Invitation packages, as the admin names them. Standard lets the backend pick
 // the gift by date: 3 months (Founding) before launch, 1 month (Launch) for
-// applications in the launch window, then none; its label names today's pick
-// (autoPackage from the waitlist endpoint, see packageLabel). A chosen 3 or
+// applications in the launch window, then none; its label names each row's
+// pick (standard_package from the waitlist endpoint, see packageLabel). A chosen 3 or
 // 1 month keeps the Founding / Launch title only when the date earns it;
 // otherwise the backend saves GIFT_3M / GIFT_1M, a plain gift with no badge
 // (founder, 2026-12-21).
@@ -246,11 +248,11 @@ export default function AdminDashboard() {
     const [verifyPendingCount, setVerifyPendingCount] = useState<number | null>(null);
     // What Standard gives today (FOUNDING / LAUNCH / STANDARD), from the server's phase.
     const [autoPackage, setAutoPackage] = useState<string | null>(null);
-    // A row whose email already has an account gets plain Standard (the gift is
-    // one per person, backend invitationPackage), whatever today's phase.
+    // Standard names what it gives: per row from the backend's own rule
+    // (existing account, launch window by application date), else today's phase.
     const packageLabel = (k: string, app?: Application) => (k !== 'STANDARD'
         ? PACKAGE_LABELS[k] || k
-        : (app && keepsAccess(app) ? undefined : STANDARD_NOW[autoPackage || '']) || PACKAGE_LABELS.STANDARD);
+        : STANDARD_NOW[app?.standard_package ?? autoPackage ?? ''] || PACKAGE_LABELS.STANDARD);
     // One moderation queue (profiles, messages, posts) feeds the tab and its dot.
     const [reports, setReports] = useState<Report[] | null>(null);
     const [reportsError, setReportsError] = useState<string | null>(null);
