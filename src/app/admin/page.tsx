@@ -153,14 +153,13 @@ const inviteKind = (a: Application) => inviteKindOf(a.role, a.promoter_kind);
 // "PROMOTER" reads as the website's "Promoter".
 const withStatus = (r: Application): Application => ({ ...r, status: r.status || 'PENDING', role: roleName(r.role) });
 
-// Until launch the backend saves STANDARD as FOUNDING (and the email says
-// Founding). At launch, drop the note.
-const STANDARD_NOTE = 'Founding before launch';
-
-// Invitation packages, as the admin names them. INFLUENCER is shown as
-// Ambassador since 2026-12-17; the stored package stays INFLUENCER.
-const PACKAGE_LABELS: Record<string, string> = { FOUNDING: 'Founding', LAUNCH: 'Launch', STANDARD: 'Standard', INFLUENCER: 'Ambassador', ADMIN: 'Admin' };
-const packageOption = (k: string) => (k === 'STANDARD' ? `Standard (${STANDARD_NOTE})` : PACKAGE_LABELS[k]);
+// Invitation packages, as the admin names them. Standard lets the backend pick
+// the gift by date: 3 months (Founding) before launch, 1 month (Launch) for
+// applications in the launch window, then none. A chosen 3 or 1 month keeps the
+// Founding / Launch title only when the date earns it; otherwise the backend
+// saves GIFT_3M / GIFT_1M, a plain gift with no badge (founder, 2026-12-21).
+// INFLUENCER is shown as Ambassador; the stored package stays INFLUENCER.
+const PACKAGE_LABELS: Record<string, string> = { STANDARD: 'Standard (automatic)', FOUNDING: '3 months Premium', LAUNCH: '1 month Premium', INFLUENCER: 'Ambassador (12 months)', ADMIN: 'Admin' };
 
 // Shared class strings: list tags, detail chips, table cells.
 const TAG = 'whitespace-nowrap rounded border px-1.5 py-px text-[11px]';
@@ -605,7 +604,7 @@ export default function AdminDashboard() {
         const displayName = nameOf(application);
         const terms = application.application_type === 'ADD_PROFILE'
             ? 'Adds a profile to their existing account.'
-            : `Package: ${packageOption(invitationPackages[application.id] || 'STANDARD')}\nAccess: ${accessText(application)}\n\n(Change these in the row's details.)`;
+            : `Package: ${PACKAGE_LABELS[invitationPackages[application.id] || 'STANDARD']}\nAccess: ${accessText(application)}\n\n(Change these in the row's details.)`;
         if (!confirm(`Send invitation to ${displayName}?\n\n${terms}`)) return;
 
         try {
@@ -806,13 +805,13 @@ export default function AdminDashboard() {
             acc[p] = (acc[p] || 0) + 1;
             return acc;
         }, {});
-        const breakdown = Object.entries(packages).map(([p, n]) => `${n} × ${p}`).join(', ');
+        const breakdown = Object.entries(packages).map(([p, n]) => `${n} × ${PACKAGE_LABELS[p] || p}`).join(', ');
         if (!confirm(
             `Send invitations to ALL ${approved.length} approved applicants?\n\n` +
             (held > 0 ? `${held} unverified "Additional Profile" row(s) are held back — invite those one by one.\n` : '') +
             `Packages: ${breakdown}\n` +
             `Access: ${approved.filter(a => a.application_type !== 'ADD_PROFILE' && fullAccess[a.id]).length} full now (friends), the rest profile-only until launch\n` +
-            `(set a row's package in its details first if it should not be STANDARD: ${STANDARD_NOTE})\n\n` +
+            `(set a row's package in its details first if it should not be ${PACKAGE_LABELS.STANDARD})\n\n` +
             `Emails go out at roughly one per second. You can leave this page open and watch progress.`
         )) return;
 
@@ -1221,7 +1220,7 @@ export default function AdminDashboard() {
                             className={fieldClass}
                         >
                             {Object.keys(PACKAGE_LABELS).map((k) => (
-                                <option key={k} value={k} className="bg-black">{packageOption(k)}</option>
+                                <option key={k} value={k} className="bg-black">{PACKAGE_LABELS[k]}</option>
                             ))}
                         </select>
                         </label>

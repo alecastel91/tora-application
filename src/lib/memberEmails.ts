@@ -27,6 +27,10 @@ const done = (subject: string, html: string): BuiltEmail => ({ subject, html, te
 // pre-launch gift note (invitationProfileOnly.note.gift<Slug>). STANDARD has none.
 const PKG: Record<string, string> = { FOUNDING: 'founding', LAUNCH: 'launch', INFLUENCER: 'influencer' };
 const slugOf = (pkg?: string | null) => PKG[String(pkg || '').toUpperCase()];
+// Plain gifts (no Founding / Launch title): the TORA Member pill, and only the
+// duration line borrowed from the titled package of the same length.
+const GIFT_VALUE: Record<string, string> = { GIFT_3M: 'founding', GIFT_1M: 'launch' };
+const lengthSlugOf = (pkg: string) => slugOf(pkg) || GIFT_VALUE[pkg];
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const pillFor = (t: T, pkg?: string | null) => t(`_shared.pill.${slugOf(pkg) ? `${slugOf(pkg)}Member` : 'toraMember'}`);
 
@@ -56,7 +60,8 @@ export function buildApplicationReceived(input: { firstName: string; email: stri
 export function buildProfileOnlyInvitation(input: { firstName: string; role: string; couponCode: string; couponPackage?: string | null; lang?: string | null }): BuiltEmail {
   const L = normLang(input.lang); const t = copyFor(L);
   const pkg = String(input.couponPackage || '').toUpperCase();
-  const giftNote = slugOf(pkg) && `note.gift${cap(slugOf(pkg))}`;
+  const noteSlug = lengthSlugOf(pkg);
+  const giftNote = noteSlug && `note.gift${cap(noteSlug)}`;
   const host = appUrl().replace(/^https?:\/\//, '');
   return done(t('invitationProfileOnly.subject', { firstName: input.firstName }), emailShell({
     lang: L, icon: 'star', title: t('invitationProfileOnly.heading', { firstName: input.firstName }), preheader: t('invitationProfileOnly.preheader'),
@@ -76,7 +81,8 @@ export function buildFullInvitation(input: { firstName: string; role: string; co
   const L = normLang(input.lang); const t = copyFor(L);
   const pkg = String(input.couponPackage || '').toUpperCase();
   // Complimentary Premium: a gift package, or ADMIN's lifetime (no catalog line, plan name stays English).
-  const membership = slugOf(pkg) ? t(`_shared.gift.${slugOf(pkg)}.value`) : pkg === 'ADMIN' ? 'Lifetime Premium' : null;
+  const valueSlug = lengthSlugOf(pkg);
+  const membership = valueSlug ? t(`_shared.gift.${valueSlug}.value`) : pkg === 'ADMIN' ? 'Lifetime Premium' : null;
   const host = appUrl().replace(/^https?:\/\//, '');
   return done(t('invitationFull.subject', { firstName: input.firstName }), emailShell({
     lang: L, icon: 'star', title: t('invitationFull.heading', { firstName: input.firstName }), preheader: t('invitationFull.preheader'),
