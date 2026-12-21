@@ -1393,8 +1393,9 @@ export default function AdminDashboard() {
                             <span className="text-sm text-white/35">{stats.total} total · {pendingTotal} waiting for you</span>
                         </div>
 
-                        {/* Status tabs with counts */}
-                        <div className="-mx-4 mb-3.5 flex gap-1 overflow-x-auto border-b border-white/[0.08] px-4 md:mx-0 md:px-0" style={{ scrollbarWidth: 'none' }}>
+                        {/* Status tabs with counts. overflow-y-hidden: overflow-x-auto alone makes the
+                            row scroll vertically too (the tabs' -mb-px pokes 1px out), so it wobbled on phones. */}
+                        <div className="-mx-4 mb-3.5 flex gap-1 overflow-x-auto overflow-y-hidden overscroll-x-contain border-b border-white/[0.08] px-4 md:mx-0 md:px-0" style={{ scrollbarWidth: 'none' }}>
                             {FILTERS.map(f => (
                                 <button
                                     key={f}
@@ -1417,7 +1418,7 @@ export default function AdminDashboard() {
                                 onChange={(e) => setSearchQuery(e.target.value)}
                                 className="h-10 w-full min-w-0 rounded-lg md:flex-1 border border-white/10 bg-white/[0.04] px-3 text-sm text-white placeholder-white/35 focus:border-white/30 focus:outline-none"
                             />
-                            <div className="flex gap-2 overflow-x-auto">
+                            <div className="flex gap-2 overflow-x-auto overflow-y-hidden overscroll-x-contain">
                                 <select value={roleFilter} onChange={(e) => setRoleFilter(e.target.value)} aria-label="Filter by role" className={selectClass}>
                                     <option value="all" className="bg-black">All roles</option>
                                     {['Artist', 'Agent', 'Promoter', 'Venue'].map(r => <option key={r} value={r.toLowerCase()} className="bg-black">{r}</option>)}
