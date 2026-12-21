@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { ROLE_COLORS } from '@/lib/roleColors';
+import { DAY_MONTH_YEAR, timeAgo } from './timeAgo';
 
 /**
  * Artist profiles an agent built before the artist joined. TORA approves each
@@ -34,6 +35,9 @@ export type ArtistDraft = {
   createdBy: Agent | null;
   /** The artist's private details, as an application gives them; approval emails the invitation here. */
   contact: { firstName: string | null; lastName: string | null; phone: string | null; email: string | null } | null;
+  /** Claimed drafts only (status=CLAIMED): when the artist accepted, and their verification. */
+  claimedAt?: string | null;
+  verifyStatus?: string | null;
 };
 
 /** Fetch the review queue through an admin proxy endpoint. */
@@ -79,12 +83,12 @@ const SKIPPED_EMAIL: Record<string, string> = {
   AGENT_PLAN_LAPSED: "the agent's Agent plan has lapsed",
 };
 
-export function ArtistDraftsView({ endpoint, drafts, onChange, loadError, hideEmpty, waiting }: {
+export function ArtistDraftsView({ endpoint, drafts, onChange, loadError, hideEmpty, stage }: {
   endpoint: string;
   drafts: ArtistDraft[] | null;
   onChange: (next: ArtistDraft[]) => void;
-  /** Approved drafts the artist has not accepted yet: read-only, no Approve / Reject. */
-  waiting?: boolean;
+  /** Past review, read-only (no Approve / Reject): approved and waiting for the artist, or accepted by them. */
+  stage?: 'waiting' | 'joined';
   /** Set when the queue itself failed to load, so the view does not sit on "Loading…". */
   loadError?: string | null;
   /** Inside a larger list: an empty queue shows nothing, while a notice or error still does. */
@@ -186,7 +190,9 @@ export function ArtistDraftsView({ endpoint, drafts, onChange, loadError, hideEm
                   by {a?.name || 'an agent who no longer exists'}{a?.agencyName ? ` · ${a.agencyName}` : ''}{c?.email ? ` · ${c.email}` : ''}
                 </div>
               </div>
-              {waiting
+              {stage === 'joined'
+                ? <span className="shrink-0 rounded border border-emerald-300/40 px-1.5 py-px text-[11px] text-emerald-300">joined{d.claimedAt ? ` ${timeAgo(d.claimedAt)}` : ''}</span>
+                : stage === 'waiting'
                 ? <span className="shrink-0 rounded border border-amber-300/40 px-1.5 py-px text-[11px] text-amber-300">waiting for the artist</span>
                 : incomplete && <span className="shrink-0 rounded border border-red-400/40 px-1.5 py-px text-[11px] text-red-300">details missing</span>}
               <span aria-hidden className="w-4 shrink-0 text-center text-white/40">{expanded ? '−' : '+'}</span>
@@ -194,7 +200,13 @@ export function ArtistDraftsView({ endpoint, drafts, onChange, loadError, hideEm
 
             {expanded && (
             <div className="mt-3 border-t border-white/[0.08] pt-3">
-            {waiting && (
+            {stage === 'joined' && (
+              <p className="mb-3 text-[13px] text-emerald-200/80">
+                {c?.email || 'The artist'} accepted the invitation{d.claimedAt ? ` on ${DAY_MONTH_YEAR.format(new Date(d.claimedAt))}` : ''}: the profile became theirs, with {a?.name || 'the agent'} connected as their agent.
+                {d.verifyStatus ? ` Verification: ${d.verifyStatus.toLowerCase().replace(/_/g, ' ')}.` : ''}
+              </p>
+            )}
+            {stage === 'waiting' && (
               <p className="mb-3 text-[13px] text-amber-200/80">
                 Approved, waiting for {c?.email || 'the artist'} to accept the invitation. The profile becomes theirs when they sign up with that address, and is deleted if nobody accepts within 90 days.
                 {' '}{a?.name || 'The agent'} can share the link again from their roster.
@@ -274,7 +286,7 @@ export function ArtistDraftsView({ endpoint, drafts, onChange, loadError, hideEm
               <p className="mt-3 text-[13px] text-red-300">Missing: {missing[p.id].join(', ')} — the agent has to add it before this can be approved.</p>
             )}
 
-            {!waiting && (
+            {!stage && (
             <div className="mt-4 flex flex-wrap gap-3">
               <button
                 disabled={busy === p.id}

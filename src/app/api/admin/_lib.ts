@@ -71,7 +71,8 @@ export async function postReportAction(target: AdminTarget, req: NextRequest) {
  * waiting for the artist to accept; anything else is the review queue.
  */
 export const draftQueue = (target: AdminTarget, req?: NextRequest) => {
-  const status = req?.nextUrl.searchParams.get('status') === 'PENDING' ? 'PENDING' : 'IN_REVIEW';
+  const asked = req?.nextUrl.searchParams.get('status');
+  const status = asked === 'PENDING' || asked === 'CLAIMED' ? asked : 'IN_REVIEW';
   return proxyAdmin(target, `/artist-drafts?status=${status}`, { core: true });
 };
 
