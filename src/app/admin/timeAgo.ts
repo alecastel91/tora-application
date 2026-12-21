@@ -1,6 +1,11 @@
 // Built once: a formatter per call is slow over a few thousand rows.
 const DAY_MONTH = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' });
 export const DAY_MONTH_YEAR = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+const DAY_MONTH_YEAR_UTC = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+
+// A calendar day (YYYY-MM-DD, e.g. an event date) as "15 Jan 2027": read and
+// shown in UTC, so no admin timezone moves it; anything unparsable as given.
+export const calendarDay = (ymd: string) => (Number.isNaN(Date.parse(ymd)) ? ymd : DAY_MONTH_YEAR_UTC.format(new Date(ymd)));
 
 const midnight = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
 

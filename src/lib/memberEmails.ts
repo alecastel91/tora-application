@@ -22,17 +22,21 @@ const roleWord = (t: T, role: string) => (['ARTIST', 'AGENT', 'PROMOTER', 'VENUE
 export type BuiltEmail = { subject: string; html: string; text: string };
 const done = (subject: string, html: string): BuiltEmail => ({ subject, html, text: htmlToText(html) });
 
-// One table per invitation package: its catalog slug drives the badge
-// (_shared.pill.<slug>Member), the gift (_shared.gift.<slug>.*) and the
-// pre-launch gift note (invitationProfileOnly.note.gift<Slug>). STANDARD has none.
-const PKG: Record<string, string> = { FOUNDING: 'founding', LAUNCH: 'launch', INFLUENCER: 'influencer' };
-const slugOf = (pkg?: string | null) => PKG[String(pkg || '').toUpperCase()];
-// Plain gifts (no Founding / Launch title): the TORA Member pill, and only the
-// duration line borrowed from the titled package of the same length.
-const GIFT_VALUE: Record<string, string> = { GIFT_3M: 'founding', GIFT_1M: 'launch' };
-const lengthSlugOf = (pkg: string) => slugOf(pkg) || GIFT_VALUE[pkg];
+// One row per invitation package, as catalog slugs: `title` drives the badge
+// (_shared.pill.<title>Member), `length` the gift line (_shared.gift.<length>.value)
+// and the pre-launch gift note (invitationProfileOnly.note.gift<Length>). Plain
+// gifts have no title (TORA Member pill) and borrow the length of the titled
+// package that lasts as long. STANDARD has no row.
+const PKG: Record<string, { title?: string; length: string }> = {
+  FOUNDING: { title: 'founding', length: 'founding' },
+  LAUNCH: { title: 'launch', length: 'launch' },
+  INFLUENCER: { title: 'influencer', length: 'influencer' },
+  GIFT_3M: { length: 'founding' },
+  GIFT_1M: { length: 'launch' },
+};
+const pkgOf = (pkg?: string | null) => PKG[String(pkg || '').toUpperCase()];
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
-const pillFor = (t: T, pkg?: string | null) => t(`_shared.pill.${slugOf(pkg) ? `${slugOf(pkg)}Member` : 'toraMember'}`);
+const pillFor = (t: T, pkg?: string | null) => t(`_shared.pill.${pkgOf(pkg)?.title ?? 'tora'}Member`);
 
 /** Application received: the first email anyone gets from TORA. */
 export function buildApplicationReceived(input: { firstName: string; email: string; role: string; lang?: string | null }): BuiltEmail {
@@ -60,7 +64,7 @@ export function buildApplicationReceived(input: { firstName: string; email: stri
 export function buildProfileOnlyInvitation(input: { firstName: string; role: string; couponCode: string; couponPackage?: string | null; lang?: string | null }): BuiltEmail {
   const L = normLang(input.lang); const t = copyFor(L);
   const pkg = String(input.couponPackage || '').toUpperCase();
-  const noteSlug = lengthSlugOf(pkg);
+  const noteSlug = pkgOf(pkg)?.length;
   const giftNote = noteSlug && `note.gift${cap(noteSlug)}`;
   const host = appUrl().replace(/^https?:\/\//, '');
   return done(t('invitationProfileOnly.subject', { firstName: input.firstName }), emailShell({
@@ -81,7 +85,7 @@ export function buildFullInvitation(input: { firstName: string; role: string; co
   const L = normLang(input.lang); const t = copyFor(L);
   const pkg = String(input.couponPackage || '').toUpperCase();
   // Complimentary Premium: a gift package, or ADMIN's lifetime (no catalog line, plan name stays English).
-  const valueSlug = lengthSlugOf(pkg);
+  const valueSlug = pkgOf(pkg)?.length;
   const membership = valueSlug ? t(`_shared.gift.${valueSlug}.value`) : pkg === 'ADMIN' ? 'Lifetime Premium' : null;
   const host = appUrl().replace(/^https?:\/\//, '');
   return done(t('invitationFull.subject', { firstName: input.firstName }), emailShell({

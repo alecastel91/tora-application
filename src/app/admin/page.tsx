@@ -11,7 +11,7 @@ import { ArtistDraftsView, fetchDrafts, type ArtistDraft } from "./ArtistDraftsV
 import { AdminPushToggle, isStandalone } from "./AdminPushToggle";
 import { roleColor } from "@/lib/roleColors";
 import { normLang } from "@/lib/langCode";
-import { timeAgo, DAY_MONTH_YEAR } from "./timeAgo";
+import { timeAgo, calendarDay } from "./timeAgo";
 import { roleName } from "@/lib/roleName";
 import { noProfileReason } from "@/lib/noProfileReason";
 import { isRadio as isRadioKind, inviteRole as inviteRoleOf, inviteKind as inviteKindOf } from "@/lib/promoterKind";
@@ -246,7 +246,11 @@ export default function AdminDashboard() {
     const [verifyPendingCount, setVerifyPendingCount] = useState<number | null>(null);
     // What Standard gives today (FOUNDING / LAUNCH / STANDARD), from the server's phase.
     const [autoPackage, setAutoPackage] = useState<string | null>(null);
-    const packageLabel = (k: string) => (k === 'STANDARD' ? STANDARD_NOW[autoPackage || ''] || PACKAGE_LABELS.STANDARD : PACKAGE_LABELS[k] || k);
+    // A row whose email already has an account gets plain Standard (the gift is
+    // one per person, backend invitationPackage), whatever today's phase.
+    const packageLabel = (k: string, app?: Application) => (k !== 'STANDARD'
+        ? PACKAGE_LABELS[k] || k
+        : (app && keepsAccess(app) ? undefined : STANDARD_NOW[autoPackage || '']) || PACKAGE_LABELS.STANDARD);
     // One moderation queue (profiles, messages, posts) feeds the tab and its dot.
     const [reports, setReports] = useState<Report[] | null>(null);
     const [reportsError, setReportsError] = useState<string | null>(null);
@@ -613,7 +617,7 @@ export default function AdminDashboard() {
         const displayName = nameOf(application);
         const terms = application.application_type === 'ADD_PROFILE'
             ? 'Adds a profile to their existing account.'
-            : `Package: ${packageLabel(invitationPackages[application.id] || 'STANDARD')}\nAccess: ${accessText(application)}\n\n(Change these in the row's details.)`;
+            : `Package: ${packageLabel(invitationPackages[application.id] || 'STANDARD', application)}\nAccess: ${accessText(application)}\n\n(Change these in the row's details.)`;
         if (!confirm(`Send invitation to ${displayName}?\n\n${terms}`)) return;
 
         try {
@@ -810,11 +814,11 @@ export default function AdminDashboard() {
             return;
         }
         const packages = approved.reduce<Record<string, number>>((acc, a) => {
-            const p = a.application_type === 'ADD_PROFILE' ? 'ADD PROFILE' : (invitationPackages[a.id] || 'STANDARD');
+            const p = a.application_type === 'ADD_PROFILE' ? 'ADD PROFILE' : packageLabel(invitationPackages[a.id] || 'STANDARD', a);
             acc[p] = (acc[p] || 0) + 1;
             return acc;
         }, {});
-        const breakdown = Object.entries(packages).map(([p, n]) => `${n} × ${packageLabel(p)}`).join(', ');
+        const breakdown = Object.entries(packages).map(([p, n]) => `${n} × ${p}`).join(', ');
         if (!confirm(
             `Send invitations to ALL ${approved.length} approved applicants?\n\n` +
             (held > 0 ? `${held} unverified "Additional Profile" row(s) are held back — invite those one by one.\n` : '') +
@@ -1058,9 +1062,7 @@ export default function AdminDashboard() {
         const offers = app.external_offers;
         if (!offers?.length) return null;
         const [first] = offers;
-        // date is the event day (YYYY-MM-DD): read at noon UTC so no timezone moves it.
-        const day = new Date(`${first.date}T12:00:00Z`);
-        const when = Number.isNaN(day.getTime()) ? first.date : DAY_MONTH_YEAR.format(day);
+        const when = calendarDay(first.date);
         return (
             <span
                 className={`${TAG} border-infrared/40 text-infrared`}
@@ -1092,7 +1094,7 @@ export default function AdminDashboard() {
                 </span>
                 {st === 'INVITED' && !!app.reminder_count && <div className="text-xs text-white/35">Reminded {app.reminder_count}/3</div>}
                 {st === 'APPROVED' && app.application_type !== 'ADD_PROFILE' && (
-                    <div className="text-xs text-white/35">{packageLabel(invitationPackages[app.id] || 'STANDARD')} · {accessText(app, true)}</div>
+                    <div className="text-xs text-white/35">{packageLabel(invitationPackages[app.id] || 'STANDARD', app)} · {accessText(app, true)}</div>
                 )}
             </div>
         );
@@ -1229,7 +1231,7 @@ export default function AdminDashboard() {
                             className={fieldClass}
                         >
                             {Object.keys(PACKAGE_LABELS).map((k) => (
-                                <option key={k} value={k} className="bg-black">{packageLabel(k)}</option>
+                                <option key={k} value={k} className="bg-black">{packageLabel(k, app)}</option>
                             ))}
                         </select>
                         </label>

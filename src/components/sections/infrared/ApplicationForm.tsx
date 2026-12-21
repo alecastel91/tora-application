@@ -292,6 +292,7 @@ export function ApplicationForm({ onSubmit, onStepChange }: ApplicationFormProps
     const DRAFT_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000; // discard drafts older than 7 days
     useEffect(() => {
         let draftRole: string | null = null;
+        let draftEmail = "";
         try {
             const raw = localStorage.getItem(DRAFT_KEY);
             const w = raw ? JSON.parse(raw) : null;
@@ -306,7 +307,7 @@ export function ApplicationForm({ onSubmit, onStepChange }: ApplicationFormProps
                 if (d.firstName) setFirstName(d.firstName);
                 if (d.lastName) setLastName(d.lastName);
                 if (d.profileName) setProfileName(d.profileName);
-                if (d.email) setEmail(d.email);
+                if (d.email) { setEmail(d.email); draftEmail = String(d.email).trim().toLowerCase(); }
                 if (d.confirmEmail) setConfirmEmail(d.confirmEmail);
                 if (d.zone) setZone(d.zone);
                 if (d.country) setCountry(d.country);
@@ -342,6 +343,16 @@ export function ApplicationForm({ onSubmit, onStepChange }: ApplicationFormProps
             if (qEmail.includes("@") && qEmail.length <= 254) {
                 setEmail(qEmail);
                 setConfirmEmail(qEmail);
+                // A draft already past the contacts step never checked this
+                // address: back to that step, so the duplicate check runs.
+                if (qEmail !== draftEmail) setStep((s) => Math.min(s, 2));
+            }
+            // Applied once: a reload must not undo what the visitor changed
+            // since. ?ref and ?offer stay (ref is read on submit).
+            if (q.has("role") || q.has("email")) {
+                q.delete("role"); q.delete("email");
+                const rest = q.toString();
+                window.history.replaceState(window.history.state, "", `${window.location.pathname}${rest ? `?${rest}` : ""}${window.location.hash}`);
             }
         } catch { /* no query access — the form just starts empty */ }
         setHydrated(true);
@@ -639,7 +650,6 @@ export function ApplicationForm({ onSubmit, onStepChange }: ApplicationFormProps
         }, 1500); // 1.5 second delay to show loading state
     };
 
-    const roles = APPLY_ROLES;
 
     const slideVariants = {
         enter: (dir: number) => ({ x: dir > 0 ? 100 : -100, opacity: 0, scale: 0.95, filter: "blur(10px)" }),
@@ -830,7 +840,7 @@ export function ApplicationForm({ onSubmit, onStepChange }: ApplicationFormProps
                                     initial="hidden"
                                     animate="visible"
                                 >
-                                    {roles.map((r, i) => (
+                                    {APPLY_ROLES.map((r, i) => (
                                         <motion.button
                                             key={r}
                                             variants={itemVariants}

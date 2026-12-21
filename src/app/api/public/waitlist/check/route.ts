@@ -30,7 +30,6 @@ export async function GET(request: Request) {
     if (!limit.allowed) {
       return NextResponse.json({ error: 'Too many requests' }, { status: 429 });
     }
-    await recordEvent('waitlist_check_ip', ip);
 
     const backendUrl = process.env.BACKEND_API_URL;
     if (!backendUrl) {
@@ -40,10 +39,16 @@ export async function GET(request: Request) {
       );
     }
 
-    const res = await fetch(
-      `${backendUrl}/public/waitlist/check?email=${encodeURIComponent(email)}&env=${encodeURIComponent(env)}`,
-      { cache: 'no-store' }
-    );
+    // The count write (never throws) runs beside the backend call, not before it.
+    const [res] = await Promise.all([
+      fetch(
+        `${backendUrl}/public/waitlist/check?email=${encodeURIComponent(email)}&env=${encodeURIComponent(env)}`,
+        // The key tells the backend this call is the website (one Vercel IP for
+        // every visitor), already limited here per visitor.
+        { cache: 'no-store', headers: process.env.INVITATION_API_KEY ? { 'x-api-key': process.env.INVITATION_API_KEY } : undefined }
+      ),
+      recordEvent('waitlist_check_ip', ip),
+    ]);
     const data = await res.json();
     if (!res.ok) {
       return NextResponse.json(data, { status: res.status });
