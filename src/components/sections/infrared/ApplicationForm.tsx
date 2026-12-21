@@ -276,6 +276,8 @@ export function ApplicationForm({ onSubmit, onStepChange }: ApplicationFormProps
     const [residentAdvisor, setResidentAdvisor] = useState("");
     const [soundcloud, setSoundcloud] = useState("");
     const [agencyName, setAgencyName] = useState("");
+    // Step 1 refused for want of a name: the agent's hint turns red.
+    const [nameMissing, setNameMissing] = useState(false);
     const [linkedin, setLinkedin] = useState("");
     const [venueCapacity, setVenueCapacity] = useState("");
     // The app's promoterKind (decided 2026-12-19): every promoter picks PERSON,
@@ -373,6 +375,8 @@ export function ApplicationForm({ onSubmit, onStepChange }: ApplicationFormProps
     }, [hydrated, draftSnapshot]);
 
     const radio = isRadio(role, promoterKind);
+    // An agent names themselves, their agency, or both; every other role names its profile.
+    const hasProfileName = !!(profileName.trim() || (role === 'Agent' && agencyName.trim()));
     const submitRole = inviteRole(role, promoterKind);
 
     // Notify parent component when step changes
@@ -475,9 +479,11 @@ export function ApplicationForm({ onSubmit, onStepChange }: ApplicationFormProps
             return;
         }
 
-        // A draft saved before the promoter type existed can reach this step
-        // without one: back to the step that asks for it.
-        if (role === 'Promoter' && !promoterKind) {
+        // A draft saved before the promoter type existed, or an agent's from
+        // before the agency moved to step 1, can reach this step without
+        // what step 1 now asks: back to it.
+        if ((role === 'Promoter' && !promoterKind) || !hasProfileName) {
+            if (!hasProfileName) setNameMissing(true);
             setLoading(false);
             if (lockRef.current) return;
             lockRef.current = true;
@@ -527,7 +533,8 @@ export function ApplicationForm({ onSubmit, onStepChange }: ApplicationFormProps
                     role: submitRole,
                     first_name: firstName,
                     last_name: lastName,
-                    profile_name: profileName,
+                    // An agent with no name of their own is listed under the agency.
+                    profile_name: profileName.trim() || agencyName.trim(),
                     email: cleanEmail,
                     zone,
                     country,
@@ -888,7 +895,7 @@ export function ApplicationForm({ onSubmit, onStepChange }: ApplicationFormProps
                                 className="mx-auto flex flex-col items-center"
                                 style={{ width: '328px' }}
                             >
-                                <form onSubmit={(e) => { e.preventDefault(); if (firstName.trim() && lastName.trim() && profileName.trim() && (role !== 'Promoter' || promoterKind)) nextStep(); }} className="space-y-10 w-full flex flex-col items-center">
+                                <form onSubmit={(e) => { e.preventDefault(); if (firstName.trim() && lastName.trim() && hasProfileName && (role !== 'Promoter' || promoterKind)) nextStep(); else if (!hasProfileName) setNameMissing(true); }} className="space-y-10 w-full flex flex-col items-center">
                                     <div className="w-full text-center space-y-6">
                                         <motion.p
                                             initial={{ opacity: 0, y: -10 }}
@@ -940,15 +947,26 @@ export function ApplicationForm({ onSubmit, onStepChange }: ApplicationFormProps
                                                 role === 'Artist' ? t('artist_name') :
                                                 role === 'Promoter' ? t('promoter_event_name') :
                                                 role === 'Venue' ? t('venue_name') :
-                                                t('agent_name')
+                                                t('agent_own_name')
                                             }
-                                            required
+                                            required={role !== 'Agent'}
                                             value={profileName}
-                                            onChange={(e) => setProfileName(e.target.value)}
+                                            onChange={(e) => { setProfileName(e.target.value); setNameMissing(false); }}
                                             className="text-center text-sm md:text-base py-5 font-tech"
                                         />
-                                        <p className="text-white/40 text-xs tracking-wide text-center mt-2">{t('profile_name_hint')}</p>
-                                        {role === 'Agent' && <p className="text-white/40 text-xs tracking-wide text-center mt-1">{t('agent_name_hint')}</p>}
+                                        {/* An agent gives their own name, their agency, or both: at least one. */}
+                                        {role === 'Agent' && (
+                                            <InfraredInput
+                                                label=""
+                                                placeholder={t('agency_name')}
+                                                value={agencyName}
+                                                onChange={(e) => { setAgencyName(e.target.value); setNameMissing(false); }}
+                                                className="text-center text-sm md:text-base py-5 font-tech"
+                                            />
+                                        )}
+                                        {role === 'Agent'
+                                            ? <p role={nameMissing ? 'alert' : undefined} className={`text-xs tracking-wide text-center mt-2 ${nameMissing ? 'text-red-400' : 'text-white/40'}`}>{t('agent_or_agency_hint')}</p>
+                                            : <p className="text-white/40 text-xs tracking-wide text-center mt-2">{t('profile_name_hint')}</p>}
                                         {role === 'Venue' && (
                                             <div className="space-y-2">
                                                 <label className="flex items-center justify-center gap-3 text-white/60 text-xs md:text-sm cursor-pointer" style={{ fontFamily: 'var(--font-space-grotesk), var(--font-rajdhani), sans-serif' }}>
@@ -1369,17 +1387,9 @@ export function ApplicationForm({ onSubmit, onStepChange }: ApplicationFormProps
                                             </>
                                         )}
 
-                                        {/* Agent: Agency Name + Website + LinkedIn */}
+                                        {/* Agent: Website + LinkedIn (the agency name is asked with the names) */}
                                         {role === 'Agent' && (
                                             <>
-                                                <InfraredInput
-                                                    label=""
-                                                    placeholder={t('agency_name')}
-                                                    required
-                                                    value={agencyName}
-                                                    onChange={(e) => setAgencyName(e.target.value)}
-                                                    className="text-center text-sm md:text-base py-5 font-tech"
-                                                />
                                                 {/* Mandatory: the agency site anchors agent verification
                                                     (email-domain match at verify time). */}
                                                 <InfraredInput
