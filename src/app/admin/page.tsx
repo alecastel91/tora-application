@@ -9,6 +9,7 @@ import { OrganisationsView } from "./OrganisationsView";
 import { ReferralRewardsView } from "./ReferralRewardsView";
 import { DraftDetail, DraftAvatar, DRAFT_STAGE_LABEL, draftDate, fetchDrafts, type ArtistDraft, type DraftStage } from "./ArtistDraftsView";
 import { VerificationView, fetchVerificationQueue, type PendingProfile } from "./VerificationView";
+import { PublicPagesView } from "./PublicPagesView";
 import { AdminPushToggle, isStandalone } from "./AdminPushToggle";
 import { roleColor } from "@/lib/roleColors";
 import { normLang } from "@/lib/langCode";
@@ -193,7 +194,7 @@ function languageName(code?: string | null): string | null | undefined {
 
 
 // The dashboard's views, in tab order, with their labels.
-const VIEWS = { applications: 'Applications', recap: 'Recap', insights: 'Insights', moderation: 'Moderation', organisations: 'Agencies', referrals: 'Referrals', verification: 'Verification' } as const;
+const VIEWS = { applications: 'Applications', recap: 'Recap', insights: 'Insights', moderation: 'Moderation', organisations: 'Agencies', referrals: 'Referrals', publicPages: 'Public pages', verification: 'Verification' } as const;
 
 export default function AdminDashboard() {
     const [isAuthenticated, setIsAuthenticated] = useState(false);
@@ -1500,6 +1501,7 @@ export default function AdminDashboard() {
                     {insightsOpened && <div hidden={view !== 'insights'}><InsightsView /></div>}
                     {view === 'organisations' && <OrganisationsView />}
                     {view === 'referrals' && <ReferralRewardsView />}
+                    {view === 'publicPages' && <PublicPagesView isDesktop={isDesktop} />}
                     {view === 'verification' && <VerificationView queue={verifyQueue} onChange={setVerifyQueue} loadError={verifyError} isDesktop={isDesktop} />}
                     {view === 'moderation' && <ModerationView endpoint="/api/admin/moderation" reports={reports} onChange={setReports} loadError={reportsError} />}
 
