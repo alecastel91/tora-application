@@ -155,11 +155,14 @@ const withStatus = (r: Application): Application => ({ ...r, status: r.status ||
 
 // Invitation packages, as the admin names them. Standard lets the backend pick
 // the gift by date: 3 months (Founding) before launch, 1 month (Launch) for
-// applications in the launch window, then none. A chosen 3 or 1 month keeps the
-// Founding / Launch title only when the date earns it; otherwise the backend
-// saves GIFT_3M / GIFT_1M, a plain gift with no badge (founder, 2026-12-21).
+// applications in the launch window, then none; its label names today's pick
+// (autoPackage from the waitlist endpoint, see packageLabel). A chosen 3 or
+// 1 month keeps the Founding / Launch title only when the date earns it;
+// otherwise the backend saves GIFT_3M / GIFT_1M, a plain gift with no badge
+// (founder, 2026-12-21).
 // INFLUENCER is shown as Ambassador; the stored package stays INFLUENCER.
-const PACKAGE_LABELS: Record<string, string> = { STANDARD: 'Standard (automatic)', FOUNDING: '3 months Premium', LAUNCH: '1 month Premium', INFLUENCER: 'Ambassador (12 months)', ADMIN: 'Admin' };
+const PACKAGE_LABELS: Record<string, string> = { STANDARD: 'Standard', FOUNDING: '3 months Premium', LAUNCH: '1 month Premium', INFLUENCER: 'Ambassador (12 months)', ADMIN: 'Admin' };
+const STANDARD_NOW: Record<string, string> = { FOUNDING: 'Standard (Founding member)', LAUNCH: 'Standard (Launch)' };
 
 // Shared class strings: list tags, detail chips, table cells.
 const TAG = 'whitespace-nowrap rounded border px-1.5 py-px text-[11px]';
@@ -241,6 +244,9 @@ export default function AdminDashboard() {
     // Insights stays mounted once opened, so its numbers and open lists survive a tab switch.
     const [insightsOpened, setInsightsOpened] = useState(false);
     const [verifyPendingCount, setVerifyPendingCount] = useState<number | null>(null);
+    // What Standard gives today (FOUNDING / LAUNCH / STANDARD), from the server's phase.
+    const [autoPackage, setAutoPackage] = useState<string | null>(null);
+    const packageLabel = (k: string) => (k === 'STANDARD' ? STANDARD_NOW[autoPackage || ''] || PACKAGE_LABELS.STANDARD : PACKAGE_LABELS[k] || k);
     // One moderation queue (profiles, messages, posts) feeds the tab and its dot.
     const [reports, setReports] = useState<Report[] | null>(null);
     const [reportsError, setReportsError] = useState<string | null>(null);
@@ -384,7 +390,10 @@ export default function AdminDashboard() {
             const res = await fetch(`/api/admin/waitlist?env=${envMode}`, { cache: 'no-store' });
             const data = await res.json();
             if (!res.ok) throw new Error(data?.error || `HTTP ${res.status}`);
-            if (seq === loadSeq.current) setApplications((data.rows || []).map(withStatus));
+            if (seq === loadSeq.current) {
+                setApplications((data.rows || []).map(withStatus));
+                setAutoPackage(data.autoPackage || null);
+            }
         } catch (err) {
             console.error('Error loading applications:', err);
         } finally {
@@ -604,7 +613,7 @@ export default function AdminDashboard() {
         const displayName = nameOf(application);
         const terms = application.application_type === 'ADD_PROFILE'
             ? 'Adds a profile to their existing account.'
-            : `Package: ${PACKAGE_LABELS[invitationPackages[application.id] || 'STANDARD']}\nAccess: ${accessText(application)}\n\n(Change these in the row's details.)`;
+            : `Package: ${packageLabel(invitationPackages[application.id] || 'STANDARD')}\nAccess: ${accessText(application)}\n\n(Change these in the row's details.)`;
         if (!confirm(`Send invitation to ${displayName}?\n\n${terms}`)) return;
 
         try {
@@ -805,13 +814,13 @@ export default function AdminDashboard() {
             acc[p] = (acc[p] || 0) + 1;
             return acc;
         }, {});
-        const breakdown = Object.entries(packages).map(([p, n]) => `${n} × ${PACKAGE_LABELS[p] || p}`).join(', ');
+        const breakdown = Object.entries(packages).map(([p, n]) => `${n} × ${packageLabel(p)}`).join(', ');
         if (!confirm(
             `Send invitations to ALL ${approved.length} approved applicants?\n\n` +
             (held > 0 ? `${held} unverified "Additional Profile" row(s) are held back — invite those one by one.\n` : '') +
             `Packages: ${breakdown}\n` +
             `Access: ${approved.filter(a => a.application_type !== 'ADD_PROFILE' && fullAccess[a.id]).length} full now (friends), the rest profile-only until launch\n` +
-            `(set a row's package in its details first if it should not be ${PACKAGE_LABELS.STANDARD})\n\n` +
+            `(set a row's package in its details first if it should not be ${packageLabel('STANDARD')})\n\n` +
             `Emails go out at roughly one per second. You can leave this page open and watch progress.`
         )) return;
 
@@ -1083,7 +1092,7 @@ export default function AdminDashboard() {
                 </span>
                 {st === 'INVITED' && !!app.reminder_count && <div className="text-xs text-white/35">Reminded {app.reminder_count}/3</div>}
                 {st === 'APPROVED' && app.application_type !== 'ADD_PROFILE' && (
-                    <div className="text-xs text-white/35">{PACKAGE_LABELS[invitationPackages[app.id] || 'STANDARD']} · {accessText(app, true)}</div>
+                    <div className="text-xs text-white/35">{packageLabel(invitationPackages[app.id] || 'STANDARD')} · {accessText(app, true)}</div>
                 )}
             </div>
         );
@@ -1220,7 +1229,7 @@ export default function AdminDashboard() {
                             className={fieldClass}
                         >
                             {Object.keys(PACKAGE_LABELS).map((k) => (
-                                <option key={k} value={k} className="bg-black">{PACKAGE_LABELS[k]}</option>
+                                <option key={k} value={k} className="bg-black">{packageLabel(k)}</option>
                             ))}
                         </select>
                         </label>
