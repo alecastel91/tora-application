@@ -2,7 +2,8 @@
 
 import { useState } from 'react';
 import { ROLE_COLORS } from '@/lib/roleColors';
-import { DAY_MONTH_YEAR, timeAgo } from './timeAgo';
+import { DAY_MONTH_YEAR } from './timeAgo';
+import { HEAD, initials, box } from './ui';
 
 /**
  * Artist profiles an agent built before the artist joined. TORA approves each
@@ -83,234 +84,238 @@ const SKIPPED_EMAIL: Record<string, string> = {
   AGENT_PLAN_LAPSED: "the agent's Agent plan has lapsed",
 };
 
-export function ArtistDraftsView({ endpoint, drafts, onChange, loadError, hideEmpty, stage }: {
+/** Where a draft is: in review, approved and waiting for the artist, or accepted by them. */
+export type DraftStage = 'review' | 'waiting' | 'joined';
+
+export const DRAFT_STAGE_LABEL: Record<DraftStage, string> = {
+  review: 'Pending',
+  waiting: 'Invited',
+  joined: 'Signed up',
+};
+
+/** The date a draft sorts and shows by: when the artist joined, else when the agent started it. */
+export const draftDate = (d: ArtistDraft) => d.claimedAt || d.createdAt;
+
+/**
+ * One draft in full: the decision (in review), where it stands (after), who
+ * added it, the artist's private contact and the profile as the agent built
+ * it. Opens in the admin's detail panel, or under a row on /beta-admin.
+ */
+export function DraftDetail({ draft: d, stage, endpoint, onChange, onNotice }: {
+  draft: ArtistDraft;
+  stage: DraftStage;
   endpoint: string;
-  drafts: ArtistDraft[] | null;
-  onChange: (next: ArtistDraft[]) => void;
-  /** Past review, read-only (no Approve / Reject): approved and waiting for the artist, or accepted by them. */
-  stage?: 'waiting' | 'joined';
-  /** Set when the queue itself failed to load, so the view does not sit on "Loading…". */
-  loadError?: string | null;
-  /** Inside a larger list: an empty queue shows nothing, while a notice or error still does. */
-  hideEmpty?: boolean;
+  /** The review queue after an action, refetched. */
+  onChange: (next: ArtistDraft[]) => void | Promise<void>;
+  /** What to say once the draft has left the list (approved without the email, or already handled): the caller shows it. */
+  onNotice: (text: string) => void;
 }) {
   const [error, setError] = useState<string | null>(null);
-  // Not a failure: an approval that went through without the invitation email.
-  const [notice, setNotice] = useState<string | null>(null);
-  const [busy, setBusy] = useState<string | null>(null);
-  const [open, setOpen] = useState<Record<string, boolean>>({});
-  // Each draft is one line until opened, like an application row.
-  const [shown, setShown] = useState<Record<string, boolean>>({});
+  const [busy, setBusy] = useState(false);
+  const [bioOpen, setBioOpen] = useState(false);
   // What an approval refused for: the draft stays in the queue, this says why.
-  const [missing, setMissing] = useState<Record<string, string[]>>({});
+  const [missing, setMissing] = useState<string[] | null>(null);
 
-  const act = async (d: ArtistDraft, action: 'approve' | 'reject') => {
-    const by = d.createdBy?.name || 'the agent';
-    if (action === 'reject' && !window.confirm(`Reject ${d.profile.name}? The profile is deleted for good and ${by} is told.`)) return;
-    setBusy(d.profile.id);
+  const p = d.profile;
+  const a = d.createdBy;
+  const c = d.contact;
+  const by = a?.name || 'the agent';
+
+  const act = async (action: 'approve' | 'reject') => {
+    if (action === 'reject' && !window.confirm(`Reject ${p.name}? The profile is deleted for good and ${by} is told.`)) return;
+    setBusy(true);
     setError(null);
-    setNotice(null);
     try {
       const res = await fetch(endpoint, {
         method: 'POST',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         // What the admin is approving: a draft edited since it was loaded is refused (DRAFT_CHANGED).
-        body: JSON.stringify({ profileId: d.profile.id, action, profileUpdatedAt: d.profile.updatedAt, email: d.contact?.email ?? undefined }),
+        body: JSON.stringify({ profileId: p.id, action, profileUpdatedAt: p.updatedAt, email: c?.email ?? undefined }),
       });
       const data = await res.json().catch(() => ({}));
       // Edited back into review and lost something the application requires.
       const lacking: string[] | null = data.code !== 'DRAFT_INCOMPLETE' ? null
         : Array.isArray(data.missing) && data.missing.length ? data.missing.map(String) : ['(not named)'];
-      setMissing((m) => {
-        const next = { ...m };
-        if (lacking) next[d.profile.id] = lacking; else delete next[d.profile.id];
-        return next;
-      });
+      setMissing(lacking);
       // Someone else handled it, or the agent withdrew it: the refetch below shows what is left.
-      if (data.code === 'DRAFT_NOT_IN_REVIEW') setError(`${d.profile.name} was no longer waiting for review — the list is refreshed.`);
-      else if (data.code === 'DRAFT_CHANGED') setError(`${by} changed ${d.profile.name} after this list was loaded — it is refreshed, check it again before approving.`);
-      else if (data.code === 'AGENT_DEPARTING') setError(`${d.profile.name} was not approved: ${by}'s account is being deleted.`);
+      // The refresh takes it off the list, and this panel with it: say it where it outlives both.
+      if (data.code === 'DRAFT_NOT_IN_REVIEW') onNotice(`${p.name} was no longer waiting for review — the list is refreshed.`);
+      else if (data.code === 'DRAFT_CHANGED') setError(`${by} changed ${p.name} after this list was loaded — it is refreshed, check it again before approving.`);
+      else if (data.code === 'AGENT_DEPARTING') setError(`${p.name} was not approved: ${by}'s account is being deleted.`);
       // Approved, but the invitation email was held back: the agent shares the link instead.
       else if (res.ok && data.approved && data.artistEmailSkipped) {
         const why = SKIPPED_EMAIL[data.artistEmailSkipped as string] ?? `(${String(data.artistEmailSkipped)})`;
-        setNotice(`${d.profile.name} is approved; TORA did not email the artist because ${why}. ${by} shares the invitation link.`);
+        onNotice(`${p.name} is approved; TORA did not email the artist because ${why}. ${by} shares the invitation link.`);
       }
       else if (!res.ok && !lacking) throw new Error(data.error || `HTTP ${res.status}`);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Action failed');
     }
-    try { onChange(await fetchDrafts(endpoint)); } catch { /* the error above, or the next load, says enough */ }
-    setBusy(null);
+    try { await onChange(await fetchDrafts(endpoint)); } catch { /* the error above, or the next load, says enough */ }
+    setBusy(false);
   };
 
+  const fullName = [c?.firstName, c?.lastName].filter(Boolean).join(' ');
+  const place = [p.city, p.zone, p.country].filter(Boolean).join(' · ');
+  // Once each: the same picture is often both a photo and a press photo.
+  const pictures = [...new Set([...list(p.photos), ...list(p.pressPhotos)].map(urlOf).filter(isWebUrl))];
+  const links = LINKS.filter(([key]) => p[key]).map(([key, label]) => <Link key={key} label={label} value={p[key] as string} />);
+  const media = ([['Sets', p.sets], ['Releases', p.releases], ['Videos', p.videos], ['Highlights', p.pastHighlights]] as const)
+    .map(([label, v]) => [label, list(v)] as const).filter(([, items]) => items.length);
+  const btn = 'h-10 flex-1 rounded-lg text-sm uppercase tracking-wider disabled:opacity-50';
+  const missingText = <em className="not-italic text-red-300">missing</em>;
+
+  return (
+    <div className="text-sm">
+      {error && <p className="mb-3 text-red-400">{error}</p>}
+
+      {stage === 'review' && box('Next step: decision', (
+        <>
+          {missing && <p className="mb-3 text-red-300">Missing: {missing.join(', ')} — the agent has to add it before this can be approved.</p>}
+          <div className="flex gap-2">
+            <button disabled={busy} onClick={() => act('approve')} className={`${btn} bg-infrared text-white hover:bg-infrared/90`} style={HEAD}>Approve</button>
+            <button disabled={busy} onClick={() => act('reject')} className={`${btn} border border-white/15 text-white/80 hover:bg-white/5`} style={HEAD}>Reject and delete</button>
+          </div>
+          <p className="mt-3 text-[13px] text-white/45">Approving emails the invitation to {c?.email || 'the artist'}; they can only sign up with that address.</p>
+        </>
+      ))}
+      {stage === 'waiting' && box('Invitation sent', (
+        <p className="text-white/70">
+          Approved, waiting for {c?.email || 'the artist'} to accept. The profile becomes theirs when they sign up with that address, and is deleted if nobody accepts within 90 days.
+          {' '}{a?.name || 'The agent'} can share the link again from their roster.
+        </p>
+      ))}
+      {stage === 'joined' && box('Status', (
+        <p className="text-white/70">
+          Signed up{d.claimedAt ? ` ${DAY_MONTH_YEAR.format(new Date(d.claimedAt))}` : ''}: the profile became theirs, with {a?.name || 'the agent'} connected as their agent.
+          {d.verifyStatus ? ` Verification: ${d.verifyStatus.toLowerCase().replace(/_/g, ' ')}.` : ''}
+        </p>
+      ))}
+
+      {box('Added by', (
+        <div className="flex items-center gap-2.5">
+          {a?.avatar && isWebUrl(a.avatar)
+            // eslint-disable-next-line @next/next/no-img-element -- any host a profile points at; next/image needs each one listed
+            ? <img src={a.avatar} alt="" referrerPolicy="no-referrer" className="h-8 w-8 rounded-full object-cover" />
+            : <span className="h-8 w-8 rounded-full" style={{ background: `${agentColor}33` }} />}
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="font-semibold text-white">{a?.name || 'an agent who no longer exists'}</span>
+              {a?.verifyStatus === 'VERIFIED' && <span className="rounded-full px-1.5 text-[10px] font-bold uppercase text-black" style={{ background: agentColor }}>verified</span>}
+            </div>
+            <div className="truncate text-xs text-white/45">{[a?.agencyName, a?.email].filter(Boolean).join(' · ')}</div>
+          </div>
+        </div>
+      ))}
+
+      {box('Artist contact', (
+        <dl className="grid grid-cols-[104px_1fr] gap-x-3 gap-y-1.5">
+          <dt className="text-white/40">Legal name</dt><dd className="break-words text-white">{fullName || missingText}</dd>
+          <dt className="text-white/40">Email</dt>
+          <dd className="break-all text-white">{c?.email
+            ? (isEmail(c.email) ? <a href={`mailto:${c.email.trim()}`} className="hover:underline">{c.email}</a> : c.email)
+            : missingText}</dd>
+          <dt className="text-white/40">Phone</dt>
+          <dd className="text-white">{c?.phone
+            ? (telOf(c.phone).replace('+', '').length >= 5 ? <a href={`tel:${telOf(c.phone)}`} className="hover:underline">{c.phone}</a> : c.phone)
+            : missingText}</dd>
+        </dl>
+      ))}
+
+      {box('Profile', (
+        <div className="space-y-2">
+          {place && <p className="text-white/70">{place}</p>}
+          {(p.genres.length > 0 || p.playStyles.length > 0 || p.label) && (
+            <p className="text-[13px] text-white/60">
+              {[p.genres.join(', '), p.playStyles.join(', ').toLowerCase().replace(/_/g, ' '), p.label && `label ${p.label}`].filter(Boolean).join(' · ')}
+            </p>
+          )}
+          {p.bio && <p className="whitespace-pre-wrap text-white/85">{p.bio}</p>}
+          {p.bioLong && (bioOpen
+            ? <p className="whitespace-pre-wrap text-white/70">{p.bioLong}</p>
+            : <button className="text-[12px] text-white/45 underline" onClick={() => setBioOpen(true)}>full bio</button>)}
+          {links.length > 0 && <div className="flex flex-wrap gap-x-3 gap-y-1 text-[13px]">{links}</div>}
+          {!place && !p.bio && links.length === 0 && <p className="text-white/40">Nothing filled in yet</p>}
+        </div>
+      ))}
+
+      {pictures.length > 0 && box(`Photos (${pictures.length})`, (
+        <div className="flex flex-wrap gap-2">
+          {pictures.slice(0, 12).map((src) => (
+            <a key={src} href={src} target="_blank" rel="noopener noreferrer nofollow">
+              {/* eslint-disable-next-line @next/next/no-img-element -- any host a profile points at; next/image needs each one listed */}
+              <img src={src} alt="" referrerPolicy="no-referrer" className="h-20 w-20 rounded-lg object-cover" />
+            </a>
+          ))}
+        </div>
+      ))}
+
+      {media.length > 0 && box('Music and highlights', (
+        <div className="space-y-0.5 text-[12px] text-white/55">
+          {media.map(([label, items]) => (
+            <p key={label}><span className="text-white/40">{label} ({items.length}): </span>{items.slice(0, 4).map(titleOf).filter(Boolean).join(' · ')}</p>
+          ))}
+        </div>
+      ))}
+
+      {box('History', (
+        <div className="space-y-1 text-white/55">
+          <div><span className="text-white">Started</span> · {new Date(d.createdAt).toLocaleString()}</div>
+          <div><span className="text-white">Edited</span> · {new Date(p.updatedAt).toLocaleString()}</div>
+          {d.claimedAt && <div><span className="text-white">Joined</span> · {new Date(d.claimedAt).toLocaleString()}</div>}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** The review queue as a list of rows that open in place (/beta-admin). */
+export function ArtistDraftsView({ endpoint, drafts, onChange, loadError }: {
+  endpoint: string;
+  drafts: ArtistDraft[] | null;
+  onChange: (next: ArtistDraft[]) => void;
+  /** Set when the queue itself failed to load, so the view does not sit on "Loading…". */
+  loadError?: string | null;
+}) {
+  const [shown, setShown] = useState<string | null>(null);
+  // Outlives the row: an approved draft leaves the list.
+  const [notice, setNotice] = useState<string | null>(null);
   return (
     <div>
-      {(error || loadError) && <p className="mb-3 text-sm text-red-400">{error || `Could not load the queue: ${loadError}`}</p>}
+      {loadError && <p className="mb-3 text-sm text-red-400">Could not load the queue: {loadError}</p>}
       {notice && <p className="mb-3 text-sm text-amber-300">{notice}</p>}
       {!drafts && !loadError && <p className="text-white/40">Loading…</p>}
-      {drafts && drafts.length === 0 && !hideEmpty && (
+      {drafts && drafts.length === 0 && (
         <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-10 text-center text-white/40">
           No artist profiles waiting for review.
         </div>
       )}
-
       {drafts?.map((d) => {
-        const p = d.profile;
-        const a = d.createdBy;
-        const c = d.contact;
-        const fullName = [c?.firstName, c?.lastName].filter(Boolean).join(' ');
-        const place = [p.city, p.zone, p.country].filter(Boolean).join(' · ');
-        // Once each: the same picture is often both a photo and a press photo.
-        const pictures = [...new Set([...list(p.photos), ...list(p.pressPhotos)].map(urlOf).filter(isWebUrl))];
-        const links = LINKS.filter(([key]) => p[key]).map(([key, label]) => <Link key={key} label={label} value={p[key] as string} />);
-        const media = ([['Sets', p.sets], ['Releases', p.releases], ['Videos', p.videos], ['Highlights', p.pastHighlights]] as const)
-          .map(([label, v]) => [label, list(v)] as const).filter(([, items]) => items.length);
-        // A refused approval opens the draft, so its "Missing" line is seen.
-        const expanded = !!shown[p.id] || !!missing[p.id];
-        const incomplete = !fullName || !c?.email || !c?.phone;
+        const open = shown === d.profile.id;
         return (
-          <div key={p.id} className="mb-2 rounded-xl border border-white/10 bg-white/[0.02] p-3 text-sm">
-            <button
-              type="button"
-              aria-expanded={expanded}
-              onClick={() => setShown((o) => ({ ...o, [p.id]: !expanded }))}
-              className="flex w-full items-center gap-3 text-left"
-            >
-              {isWebUrl(p.avatar)
-                // eslint-disable-next-line @next/next/no-img-element -- any host a profile points at; next/image needs each one listed
-                ? <img src={p.avatar} alt="" referrerPolicy="no-referrer" className="h-10 w-10 shrink-0 rounded-lg object-cover" />
-                : <div className="h-10 w-10 shrink-0 rounded-lg bg-white/5" />}
+          <div key={d.profile.id} className="mb-2 rounded-xl border border-white/10 bg-white/[0.02] p-3 text-sm">
+            <button type="button" aria-expanded={open} onClick={() => { setShown(open ? null : d.profile.id); setNotice(null); }} className="flex w-full items-center gap-3 text-left">
+              <DraftAvatar draft={d} />
               <div className="min-w-0 flex-1">
-                <div className="flex items-baseline gap-2">
-                  <span className="truncate font-semibold text-white">{p.name}</span>
-                  <span className="text-[10px] uppercase" style={{ color: ROLE_COLORS.ARTIST }}>artist</span>
-                </div>
-                <div className="truncate text-[12px] text-white/45">
-                  by {a?.name || 'an agent who no longer exists'}{a?.agencyName ? ` · ${a.agencyName}` : ''}{c?.email ? ` · ${c.email}` : ''}
-                </div>
+                <div className="truncate font-semibold text-white">{d.profile.name}</div>
+                <div className="truncate text-[12px] text-white/45">by {d.createdBy?.name || 'an agent who no longer exists'}{d.createdBy?.agencyName ? ` · ${d.createdBy.agencyName}` : ''}</div>
               </div>
-              {stage === 'joined'
-                ? <span className="shrink-0 rounded border border-emerald-300/40 px-1.5 py-px text-[11px] text-emerald-300">joined{d.claimedAt ? ` ${timeAgo(d.claimedAt)}` : ''}</span>
-                : stage === 'waiting'
-                ? <span className="shrink-0 rounded border border-amber-300/40 px-1.5 py-px text-[11px] text-amber-300">waiting for the artist</span>
-                : incomplete && <span className="shrink-0 rounded border border-red-400/40 px-1.5 py-px text-[11px] text-red-300">details missing</span>}
-              <span aria-hidden className="w-4 shrink-0 text-center text-white/40">{expanded ? '−' : '+'}</span>
+              <span aria-hidden className="w-4 shrink-0 text-center text-white/40">{open ? '−' : '+'}</span>
             </button>
-
-            {expanded && (
-            <div className="mt-3 border-t border-white/[0.08] pt-3">
-            {stage === 'joined' && (
-              <p className="mb-3 text-[13px] text-emerald-200/80">
-                {c?.email || 'The artist'} accepted the invitation{d.claimedAt ? ` on ${DAY_MONTH_YEAR.format(new Date(d.claimedAt))}` : ''}: the profile became theirs, with {a?.name || 'the agent'} connected as their agent.
-                {d.verifyStatus ? ` Verification: ${d.verifyStatus.toLowerCase().replace(/_/g, ' ')}.` : ''}
-              </p>
-            )}
-            {stage === 'waiting' && (
-              <p className="mb-3 text-[13px] text-amber-200/80">
-                Approved, waiting for {c?.email || 'the artist'} to accept the invitation. The profile becomes theirs when they sign up with that address, and is deleted if nobody accepts within 90 days.
-                {' '}{a?.name || 'The agent'} can share the link again from their roster.
-              </p>
-            )}
-            <div className="mb-3 inline-flex flex-wrap items-center gap-2 rounded-full border px-3 py-1 text-[12px]" style={{ borderColor: `${agentColor}66`, background: `${agentColor}1a` }}>
-              {a?.avatar && isWebUrl(a.avatar) && (
-                // eslint-disable-next-line @next/next/no-img-element -- any host a profile points at; next/image needs each one listed
-                <img src={a.avatar} alt="" referrerPolicy="no-referrer" className="h-5 w-5 rounded-full object-cover" />
-              )}
-              <span className="text-white/60">Added by</span>
-              <span className="font-semibold text-white">{a?.name || 'an agent who no longer exists'}</span>
-              {a?.agencyName && <span className="text-white/60">· {a.agencyName}</span>}
-              {a?.verifyStatus === 'VERIFIED' && <span className="rounded-full px-1.5 text-[10px] font-bold uppercase text-black" style={{ background: agentColor }}>verified</span>}
-              {a?.email && <span className="text-white/40">· {a.email}</span>}
-            </div>
-
-            <div className="mb-3 grid gap-x-6 gap-y-1 rounded-lg border border-white/15 bg-white/[0.04] p-3 text-[13px] sm:grid-cols-2">
-              <p><span className="text-white/45">Name </span><span className="text-white">{fullName || <em className="text-red-300">missing</em>}</span></p>
-              <p className="break-all"><span className="text-white/45">Email </span>{c?.email
-                ? (isEmail(c.email) ? <a href={`mailto:${c.email.trim()}`} className="text-white underline decoration-white/30">{c.email}</a> : <span className="text-white">{c.email}</span>)
-                : <em className="text-red-300">missing</em>}
-                <span className="text-white/35"> · the invitation goes here</span></p>
-              <p><span className="text-white/45">Phone </span>{c?.phone
-                ? (telOf(c.phone).replace('+', '').length >= 5 ? <a href={`tel:${telOf(c.phone)}`} className="text-white underline decoration-white/30">{c.phone}</a> : <span className="text-white">{c.phone}</span>)
-                : <em className="text-red-300">missing</em>}</p>
-            </div>
-
-            <div className="flex flex-wrap gap-4">
-              {isWebUrl(p.avatar)
-                // eslint-disable-next-line @next/next/no-img-element -- any host a profile points at; next/image needs each one listed
-                ? <img src={p.avatar} alt="" referrerPolicy="no-referrer" className="h-24 w-24 shrink-0 rounded-xl object-cover" />
-                : <div className="flex h-24 w-24 shrink-0 items-center justify-center rounded-xl bg-white/5 text-[11px] text-white/35">no photo</div>}
-              <div className="min-w-0 flex-[1_1_260px]">
-                <div className="flex flex-wrap items-baseline gap-2">
-                  <span className="text-lg font-semibold text-white">{p.name}</span>
-                  <span className="text-[10px] uppercase" style={{ color: ROLE_COLORS.ARTIST }}>artist</span>
-                  <span className="ml-auto text-[12px] text-white/35">started {new Date(d.createdAt).toLocaleDateString()} · edited {new Date(p.updatedAt).toLocaleString()}</span>
-                </div>
-                {place && <p className="text-white/60">{place}</p>}
-                {(p.genres.length > 0 || p.playStyles.length > 0 || p.label) && (
-                  <p className="mt-1 text-[13px] text-white/60">
-                    {[p.genres.join(', '), p.playStyles.join(', ').toLowerCase().replace(/_/g, ' '), p.label && `label ${p.label}`].filter(Boolean).join(' · ')}
-                  </p>
-                )}
-                {p.bio && <p className="mt-2 whitespace-pre-wrap text-white/85">{p.bio}</p>}
-                {p.bioLong && (
-                  open[p.id]
-                    ? <p className="mt-2 whitespace-pre-wrap text-white/70">{p.bioLong}</p>
-                    : <button className="mt-1 text-[12px] text-white/45 underline" onClick={() => setOpen((o) => ({ ...o, [p.id]: true }))}>full bio</button>
-                )}
-                {links.length > 0 && <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[13px]">{links}</div>}
-              </div>
-            </div>
-
-            {pictures.length > 0 && (
-              <div className="mt-3 flex gap-2 overflow-x-auto">
-                {pictures.slice(0, 8).map((src) => (
-                  <a key={src} href={src} target="_blank" rel="noopener noreferrer nofollow">
-                    {/* eslint-disable-next-line @next/next/no-img-element -- any host a profile points at; next/image needs each one listed */}
-                    <img src={src} alt="" referrerPolicy="no-referrer" className="h-20 w-20 shrink-0 rounded-lg object-cover" />
-                  </a>
-                ))}
-                {pictures.length > 8 && <span className="self-center text-[12px] text-white/40">+{pictures.length - 8}</span>}
-              </div>
-            )}
-
-            {media.length > 0 && (
-              <div className="mt-3 space-y-0.5 text-[12px] text-white/55">
-                {media.map(([label, items]) => (
-                  <p key={label}><span className="text-white/40">{label} ({items.length}): </span>{items.slice(0, 4).map(titleOf).filter(Boolean).join(' · ')}</p>
-                ))}
-              </div>
-            )}
-
-            {missing[p.id] && (
-              <p className="mt-3 text-[13px] text-red-300">Missing: {missing[p.id].join(', ')} — the agent has to add it before this can be approved.</p>
-            )}
-
-            {!stage && (
-            <div className="mt-4 flex flex-wrap gap-3">
-              <button
-                disabled={busy === p.id}
-                onClick={() => act(d, 'approve')}
-                className="rounded bg-white px-4 py-1.5 text-xs font-semibold uppercase tracking-wider text-black disabled:opacity-40"
-                style={{ fontFamily: 'var(--font-rajdhani), sans-serif' }}
-              >
-                Approve
-              </button>
-              <button
-                disabled={busy === p.id}
-                onClick={() => act(d, 'reject')}
-                className="rounded border border-red-400/50 px-4 py-1.5 text-xs uppercase tracking-wider text-red-300 disabled:opacity-40"
-                style={{ fontFamily: 'var(--font-rajdhani), sans-serif' }}
-              >
-                Reject and delete
-              </button>
-            </div>
-            )}
-            </div>
-            )}
+            {open && <div className="mt-3 border-t border-white/[0.08] pt-3"><DraftDetail draft={d} stage="review" endpoint={endpoint} onChange={onChange} onNotice={setNotice} /></div>}
           </div>
         );
       })}
     </div>
   );
+}
+
+/** The profile photo when the agent added one, else the initials, as on an application row. */
+export function DraftAvatar({ draft, big = false }: { draft: ArtistDraft; big?: boolean }) {
+  const size = big ? 'h-12 w-12 text-lg' : 'h-8 w-8 text-xs';
+  return isWebUrl(draft.profile.avatar)
+    // eslint-disable-next-line @next/next/no-img-element -- any host a profile points at; next/image needs each one listed
+    ? <img src={draft.profile.avatar} alt="" referrerPolicy="no-referrer" className={`${size} flex-none rounded-full object-cover`} />
+    : <div className={`${size} grid flex-none place-items-center rounded-full border border-white/10 bg-white/[0.06] text-white/60`} style={HEAD}>{initials(draft.profile.name)}</div>;
 }

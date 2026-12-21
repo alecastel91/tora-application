@@ -7,11 +7,13 @@ import { InsightsView } from "./InsightsView";
 import { ModerationView, fetchReports, type Report } from "./ModerationView";
 import { OrganisationsView } from "./OrganisationsView";
 import { ReferralRewardsView } from "./ReferralRewardsView";
-import { ArtistDraftsView, fetchDrafts, type ArtistDraft } from "./ArtistDraftsView";
+import { DraftDetail, DraftAvatar, DRAFT_STAGE_LABEL, draftDate, fetchDrafts, type ArtistDraft, type DraftStage } from "./ArtistDraftsView";
+import { VerificationView, fetchVerificationQueue, type PendingProfile } from "./VerificationView";
 import { AdminPushToggle, isStandalone } from "./AdminPushToggle";
 import { roleColor } from "@/lib/roleColors";
 import { normLang } from "@/lib/langCode";
 import { timeAgo, calendarDay } from "./timeAgo";
+import { TAG, CHIP, TH, TD, HEAD, BODY, initials, box } from "./ui";
 import { roleName } from "@/lib/roleName";
 import { noProfileReason } from "@/lib/noProfileReason";
 import { isRadio as isRadioKind, inviteRole as inviteRoleOf, inviteKind as inviteKindOf } from "@/lib/promoterKind";
@@ -122,6 +124,10 @@ const normEmail = (e?: string | null) => (e || "").trim().toLowerCase();
 // The rows that hold an account (INVITED or SIGNED_UP), by email.
 const hasAccountStatus = (a: Application) => a.status === "INVITED" || a.status === "SIGNED_UP";
 type AccountRows = Map<string, Application[]>;
+// One line of the applications list: an application, or an artist profile an
+// agent added (no application of its own), at the date it sorts by.
+type Row = { id: string; at: string } & ({ kind: 'app'; app: Application } | { kind: 'draft'; stage: DraftStage; draft: ArtistDraft });
+type DraftRow = Extract<Row, { kind: 'draft' }>;
 function accountRows(all: Application[]): AccountRows {
     const rows: AccountRows = new Map();
     for (const a of all) {
@@ -166,17 +172,7 @@ const withStatus = (r: Application): Application => ({ ...r, status: r.status ||
 const PACKAGE_LABELS: Record<string, string> = { STANDARD: 'Standard', FOUNDING: '3 months Premium', LAUNCH: '1 month Premium', INFLUENCER: 'Ambassador (12 months)', ADMIN: 'Admin' };
 const STANDARD_NOW: Record<string, string> = { FOUNDING: 'Standard (Founding member)', LAUNCH: 'Standard (Launch)' };
 
-// Shared class strings: list tags, detail chips, table cells.
-const TAG = 'whitespace-nowrap rounded border px-1.5 py-px text-[11px]';
-const CHIP = 'rounded-md border border-white/15 px-2 py-0.5';
-const TH = 'border-b border-white/[0.08] px-2.5 pb-2 font-semibold';
-const TD = 'border-b border-white/[0.08] px-2.5 py-2.5';
-
-const HEAD = { fontFamily: 'var(--font-rajdhani), sans-serif' };
-const BODY = { fontFamily: 'var(--font-space-grotesk), sans-serif' };
-
 const nameOf = (a: Application) => a.profile_name || `${a.first_name} ${a.last_name}`;
-const initials = (name: string) => name.trim().split(/\s+/).map(w => w[0] || '').join('').slice(0, 2).toUpperCase();
 const withHttp = (url: string) => { const u = url.trim(); return /^https?:\/\//i.test(u) ? u : `https://${u}`; };
 // A handle ("@foo", "foo") or a pasted link, with or without https://.
 const profileUrl = (value: string, domain: RegExp, toUrl: (handle: string) => string) => {
@@ -197,7 +193,7 @@ function languageName(code?: string | null): string | null | undefined {
 
 
 // The dashboard's views, in tab order, with their labels.
-const VIEWS = { applications: 'Applications', recap: 'Recap', insights: 'Insights', moderation: 'Moderation', organisations: 'Agencies', referrals: 'Referrals' } as const;
+const VIEWS = { applications: 'Applications', recap: 'Recap', insights: 'Insights', moderation: 'Moderation', organisations: 'Agencies', referrals: 'Referrals', verification: 'Verification' } as const;
 
 export default function AdminDashboard() {
     const [isAuthenticated, setIsAuthenticated] = useState(false);
@@ -223,9 +219,9 @@ export default function AdminDashboard() {
     const [phoneMenu, setPhoneMenu] = useState(false);
     // A short line at the bottom of the screen ("Email copied").
     const [toast, setToast] = useState<string | null>(null);
-    const showToast = (text: string) => {
+    const showToast = (text: string, ms = 2000) => {
         setToast(text);
-        setTimeout(() => setToast(t => (t === text ? null : t)), 2000);
+        setTimeout(() => setToast(t => (t === text ? null : t)), ms);
     };
     const [roleFilter, setRoleFilter] = useState("all");
     const [searchQuery, setSearchQuery] = useState("");
@@ -245,7 +241,10 @@ export default function AdminDashboard() {
     const [view, setView] = useState<keyof typeof VIEWS>('applications');
     // Insights stays mounted once opened, so its numbers and open lists survive a tab switch.
     const [insightsOpened, setInsightsOpened] = useState(false);
-    const [verifyPendingCount, setVerifyPendingCount] = useState<number | null>(null);
+    // Profiles waiting for an identity decision: the Verification view and its nav count.
+    const [verifyQueue, setVerifyQueue] = useState<PendingProfile[] | null>(null);
+    const [verifyError, setVerifyError] = useState<string | null>(null);
+    const verifyPendingCount = verifyQueue?.length ?? 0;
     // What Standard gives today (FOUNDING / LAUNCH / STANDARD), from the server's phase.
     const [autoPackage, setAutoPackage] = useState<string | null>(null);
     // Standard names what it gives: per row from the backend's own rule
@@ -297,24 +296,33 @@ export default function AdminDashboard() {
     // A menu belongs to a row on screen: a new tab, filter or view closes it.
     useEffect(() => { setMenu(null); }, [filter, roleFilter, sourceFilter, campaignFilter, searchQuery, view]);
 
-    // TORA Admin notifications open /admin?filter=pending (or signed_up).
+    // TORA Admin notifications open /admin?filter=pending (or signed_up), or
+    // ?view=verification (by way of /admin/verification).
     useEffect(() => {
-        const f = new URLSearchParams(window.location.search).get('filter');
+        const params = new URLSearchParams(window.location.search);
+        const f = params.get('filter');
         if (f && FILTERS.includes(f)) setFilter(f);
+        const v = params.get('view');
+        if (v && Object.hasOwn(VIEWS, v)) selectView(v as keyof typeof VIEWS);
     }, []);
 
-    // Badge on the Verification nav button — how many profiles await review.
+    // Opening Verification shows the queue as it is now, not as it was at login.
+    useEffect(() => {
+        if (!isAuthenticated || view !== 'verification') return;
+        let cancelled = false;
+        fetchVerificationQueue()
+            .then((rows) => { if (!cancelled) { setVerifyQueue(rows); setVerifyError(null); } })
+            .catch((e) => { if (!cancelled) setVerifyError(e instanceof Error ? e.message : String(e)); });
+        return () => { cancelled = true; };
+    }, [isAuthenticated, view]);
+
+    // The queues behind the nav counts: verification, reports, agents' drafts.
     useEffect(() => {
         if (!isAuthenticated) return;
         let cancelled = false;
-        (async () => {
-            try {
-                const res = await fetch("/api/admin/verification/queue", { credentials: "include" });
-                if (cancelled || !res.ok) return;
-                const data = await res.json();
-                setVerifyPendingCount((data.pending || []).length);
-            } catch { /* badge is best-effort */ }
-        })();
+        fetchVerificationQueue()
+            .then((rows) => { if (!cancelled) setVerifyQueue(rows); })
+            .catch((e) => { if (!cancelled) setVerifyError(e instanceof Error ? e.message : String(e)); });
         fetchReports("/api/admin/moderation")
             .then((rows) => { if (!cancelled) setReports(rows); })
             .catch((e) => { if (!cancelled) setReportsError(e instanceof Error ? e.message : String(e)); });
@@ -422,7 +430,7 @@ export default function AdminDashboard() {
 
     // Handlers finish seconds after the click: they read the list, tab and
     // layout as they are then, not as they were when clicked.
-    const live = useRef({ list: [] as Application[], filter, isDesktop });
+    const live = useRef({ list: [] as Row[], filter, isDesktop });
 
     // A row is done or gone: briefly mark the next row so the founder can
     // carry on. When it leaves the list, the open detail moves to that next
@@ -917,26 +925,6 @@ export default function AdminDashboard() {
         () => (filter === 'all' ? inTabs : inTabs.filter(app => app.status.toLowerCase() === filter)),
         [inTabs, filter],
     );
-    live.current = { list: filteredApplications, filter, isDesktop };
-    // Only a row in the list on screen: a tab or filter that hides it hides the detail.
-    const selected = filteredApplications.find(a => a.id === selectedId);
-
-    // The sheet (below lg) and the phone menu cover the page: the page
-    // behind stays still and focus moves into them.
-    const sheetRef = useRef<HTMLDivElement>(null);
-    const phoneMenuRef = useRef<HTMLDivElement>(null);
-    const sheetOpen = !!selected && view === 'applications' && !isWide;
-    useEffect(() => {
-        if (!sheetOpen && !phoneMenu) return;
-        const prev = document.body.style.overflow;
-        document.body.style.overflow = 'hidden';
-        return () => { document.body.style.overflow = prev; };
-    }, [sheetOpen, phoneMenu]);
-    useEffect(() => {
-        if (phoneMenu) phoneMenuRef.current?.focus();
-        else if (sheetOpen) sheetRef.current?.focus();
-    }, [sheetOpen, phoneMenu, selected?.id]);
-
     // Artists an agent added wait for review like a pending application, so
     // they sit in the same list under the same filters. They carry no campaign,
     // so a source or campaign filter hides them.
@@ -952,9 +940,41 @@ export default function AdminDashboard() {
         };
         return { review: (drafts || []).filter(matches), waiting: waitingDrafts.filter(matches), joined: joinedDrafts.filter(matches) };
     }, [drafts, waitingDrafts, joinedDrafts, roleFilter, sourceFilter, campaignFilter, query]);
-    const filteredDrafts = filter === 'all' || filter === 'pending' ? draftsInTabs.review : [];
-    const filteredWaiting = filter === 'all' || filter === 'invited' ? draftsInTabs.waiting : [];
-    const filteredJoined = filter === 'all' || filter === 'signed_up' ? draftsInTabs.joined : [];
+    // Each sits in the list with the applications of its tab, by date: in
+    // review under Pending, approved under Invited, accepted under Signed up.
+    const listRows = useMemo(() => {
+        const tab = (stage: DraftStage, status: string) => (filter === 'all' || filter === status
+            ? draftsInTabs[stage].map((d): Row => ({ kind: 'draft', id: `draft:${d.profile.id}`, stage, draft: d, at: draftDate(d) }))
+            : []);
+        const rows: Row[] = [
+            ...tab('review', 'pending'), ...tab('waiting', 'invited'), ...tab('joined', 'signed_up'),
+            ...filteredApplications.map((app): Row => ({ kind: 'app', id: app.id, app, at: app.created_at })),
+        ];
+        // Stable: applications keep the server's order among themselves.
+        return rows.sort((x, y) => Date.parse(y.at) - Date.parse(x.at));
+    }, [draftsInTabs, filteredApplications, filter]);
+    // The rows on screen, for moveOn: the next one may be an artist an agent added.
+    live.current = { list: listRows, filter, isDesktop };
+    const selectedDraft = listRows.find((r): r is DraftRow => r.kind === 'draft' && r.id === selectedId);
+    // Only a row in the list on screen: a tab or filter that hides it hides the detail.
+    const selected = filteredApplications.find(a => a.id === selectedId);
+
+    // The sheet (below lg) and the phone menu cover the page: the page
+    // behind stays still and focus moves into them.
+    const sheetRef = useRef<HTMLDivElement>(null);
+    const phoneMenuRef = useRef<HTMLDivElement>(null);
+    const sheetOpen = !!(selected || selectedDraft) && view === 'applications' && !isWide;
+    useEffect(() => {
+        if (!sheetOpen && !phoneMenu) return;
+        const prev = document.body.style.overflow;
+        document.body.style.overflow = 'hidden';
+        return () => { document.body.style.overflow = prev; };
+    }, [sheetOpen, phoneMenu]);
+    useEffect(() => {
+        if (phoneMenu) phoneMenuRef.current?.focus();
+        else if (sheetOpen) sheetRef.current?.focus();
+    }, [sheetOpen, phoneMenu, selectedId]);
+
 
     // I1: derived from the loaded rows, so new campaigns appear on their own.
     const sourceOptions = useMemo(() => distinctSources(applications), [applications]);
@@ -1027,6 +1047,12 @@ export default function AdminDashboard() {
     const viewBadge = (v: keyof typeof VIEWS) => {
         if (v === 'applications' && pendingTotal > 0) return <span className="text-xs text-white/40" style={BODY}>{pendingTotal}</span>;
         if (v === 'moderation' && openReports > 0) return <span className="h-2 w-2 rounded-full bg-infrared" aria-label={`${openReports} open reports`} />;
+        // Profiles waiting for a decision: a crimson count, so it reads as a to-do.
+        if (v === 'verification' && verifyPendingCount > 0) return (
+            <span className="min-w-5 rounded-full bg-infrared px-1.5 text-center text-xs font-semibold leading-5 text-white" style={BODY} aria-label={`${verifyPendingCount} waiting for verification`}>
+                {verifyPendingCount}
+            </span>
+        );
         return null;
     };
 
@@ -1040,18 +1066,6 @@ export default function AdminDashboard() {
             {VIEWS[v]}
             {viewBadge(v)}
         </button>
-    );
-
-    const verificationLink = (
-        <a href="/admin/verification" className="flex w-full items-center justify-between rounded-lg px-3 py-2.5 text-sm uppercase tracking-wider text-white/55 hover:text-white" style={HEAD}>
-            Verification
-            {/* Profiles waiting for a decision: a crimson count, so it reads as a to-do. */}
-            {!!verifyPendingCount && (
-                <span className="min-w-5 rounded-full bg-infrared px-1.5 text-center text-xs font-semibold leading-5 text-white" style={BODY} aria-label={`${verifyPendingCount} waiting for verification`}>
-                    {verifyPendingCount}
-                </span>
-            )}
-        </a>
     );
 
     const navFooter = (
@@ -1224,13 +1238,6 @@ export default function AdminDashboard() {
         );
     };
 
-    const box = (label: string, children: React.ReactNode) => (
-        <div className="mb-3.5 rounded-xl border border-white/[0.08] bg-white/[0.03] p-4">
-            <div className="mb-2.5 text-[11px] font-semibold uppercase tracking-widest text-white/35">{label}</div>
-            {children}
-        </div>
-    );
-
     const nextStep = (app: Application) => {
         const st = app.status;
         if (st === 'PENDING') return box('Next step: decision', (
@@ -1365,6 +1372,107 @@ export default function AdminDashboard() {
     };
 
 
+
+    // Artists an agent added: the same row as an application, with a badge.
+    const agentColor = roleColor('AGENT');
+    const addedByTag = <span className={TAG} style={{ borderColor: `${agentColor}66`, color: agentColor }}>Added by agent</span>;
+    const draftBy = (d: ArtistDraft) => d.createdBy?.agencyName || d.createdBy?.name || 'an agent';
+    const draftContactName = (d: ArtistDraft) => [d.contact?.firstName, d.contact?.lastName].filter(Boolean).join(' ');
+    const draftStatus = (row: DraftRow) => (
+        <div className="text-sm">
+            <span className={row.stage === 'review' ? 'text-white' : 'text-white/55'}>
+                {row.stage === 'review' && <span className="mr-2 inline-block h-1.5 w-1.5 rounded-full bg-infrared align-middle" />}
+                {DRAFT_STAGE_LABEL[row.stage]}
+            </span>
+            {row.stage === 'joined' && row.draft.claimedAt && <div className="text-xs text-white/35">joined {timeAgo(row.draft.claimedAt)}</div>}
+        </div>
+    );
+    const draftRow = (row: DraftRow) => {
+        const d = row.draft;
+        const on = selectedId === row.id;
+        return (
+            <tr
+                key={row.id}
+                tabIndex={0}
+                aria-selected={on}
+                onClick={() => setSelectedId(row.id)}
+                onKeyDown={(e) => {
+                    if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); setSelectedId(row.id); }
+                }}
+                className={`cursor-pointer transition-colors duration-500 ${on ? 'bg-infrared/[0.07]' : 'hover:bg-white/[0.03]'}`}
+            >
+                <td className={`${TD} ${on ? 'shadow-[inset_2px_0_0_#FF3366]' : ''}`}>
+                    <div className="flex min-w-0 max-w-[240px] items-center gap-2.5">
+                        <DraftAvatar draft={d} />
+                        <div className="min-w-0">
+                            <div className="truncate font-semibold">{d.profile.name}</div>
+                            <div className="truncate text-xs text-white/40">{draftContactName(d)}</div>
+                        </div>
+                    </div>
+                </td>
+                <td className={TD}>
+                    <div className="flex flex-wrap items-center gap-1.5 text-sm text-white/65">{roleDot('Artist')}Artist{addedByTag}</div>
+                </td>
+                <td className={`${TD} hidden whitespace-nowrap text-sm text-white/40 2xl:table-cell`}>{d.profile.city}{d.profile.country ? `, ${d.profile.country}` : ''}</td>
+                <td className={`${TD} hidden whitespace-nowrap text-sm text-white/40 lg:table-cell`}>
+                    {timeAgo(d.createdAt)}
+                    <div className="text-xs text-white/35">by {draftBy(d)}</div>
+                </td>
+                <td className={`${TD} whitespace-nowrap`}>{draftStatus(row)}</td>
+                <td className="border-b border-white/[0.08] py-2.5 pl-2.5" />
+            </tr>
+        );
+    };
+    const draftRowPhone = (row: DraftRow) => {
+        const d = row.draft;
+        return (
+            <div key={row.id} onClick={() => setSelectedId(row.id)} className="flex items-center gap-3 border-b border-white/[0.08] py-3">
+                <DraftAvatar draft={d} />
+                <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-1.5">
+                        {roleDot('Artist')}
+                        <span className="truncate font-semibold">{d.profile.name}</span>
+                    </div>
+                    <div className="truncate text-xs text-white/40">
+                        {['Artist', filter === 'all' ? DRAFT_STAGE_LABEL[row.stage] : null, `by ${draftBy(d)}`, timeAgo(row.at)].filter(Boolean).join(' · ')}
+                    </div>
+                    <div className="mt-1 flex flex-wrap gap-1">{addedByTag}</div>
+                </div>
+            </div>
+        );
+    };
+    const draftDetail = (row: DraftRow) => (
+        <>
+            <div className="mb-4 flex items-start gap-3">
+                <DraftAvatar draft={row.draft} big />
+                <div className="min-w-0 flex-1">
+                    <h2 className="break-words text-2xl font-bold uppercase leading-tight tracking-wide" style={HEAD}>{row.draft.profile.name}</h2>
+                    <div className="mt-1.5 flex flex-wrap gap-1.5 text-xs text-white/60">
+                        <span className={`${CHIP} inline-flex items-center gap-1.5`}>{roleDot('Artist')}Artist</span>
+                        <span className={CHIP}>{DRAFT_STAGE_LABEL[row.stage]}</span>
+                        {addedByTag}
+                    </div>
+                </div>
+                <button onClick={() => setSelectedId(null)} aria-label="Close" className="grid h-8 w-8 flex-none place-items-center rounded-lg text-white/40 hover:text-white">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>
+                </button>
+            </div>
+            <DraftDetail
+                draft={row.draft}
+                stage={row.stage}
+                endpoint="/api/admin/artist-drafts"
+                // Both lists at once: an approved draft moves from review to
+                // waiting, so its row (and this panel) stays on the All tab.
+                onChange={async (next) => {
+                    const waiting = await fetchDrafts("/api/admin/artist-drafts?status=PENDING").catch(() => null);
+                    setDrafts(next);
+                    if (waiting) setWaitingDrafts(waiting);
+                }}
+                onNotice={(text) => showToast(text, 8000)}
+            />
+        </>
+    );
+
     return (
         <div className="min-h-screen bg-[#0a0a0c] text-white md:flex" style={BODY}>
             {/* Desktop sidebar */}
@@ -1374,7 +1482,6 @@ export default function AdminDashboard() {
                     <div className="mt-1 text-[11px] uppercase tracking-widest text-white/35" style={HEAD}>Admin{envMode !== 'production' ? ' · test data' : ''}</div>
                 </div>
                 {(Object.keys(VIEWS) as (keyof typeof VIEWS)[]).map(navItem)}
-                {verificationLink}
                 <div className="mt-auto flex flex-col items-start gap-3 px-3">{navFooter}</div>
             </aside>
 
@@ -1393,6 +1500,7 @@ export default function AdminDashboard() {
                     {insightsOpened && <div hidden={view !== 'insights'}><InsightsView /></div>}
                     {view === 'organisations' && <OrganisationsView />}
                     {view === 'referrals' && <ReferralRewardsView />}
+                    {view === 'verification' && <VerificationView queue={verifyQueue} onChange={setVerifyQueue} loadError={verifyError} isDesktop={isDesktop} />}
                     {view === 'moderation' && <ModerationView endpoint="/api/admin/moderation" reports={reports} onChange={setReports} loadError={reportsError} />}
 
                     {view === 'applications' && (<>
@@ -1506,39 +1614,12 @@ export default function AdminDashboard() {
                             </div>
                         )}
 
-                        {/* Artists added by agents: reviewed here, approve/reject has its own rules */}
-                        {/* Stays mounted when the last one is handled, so its notice is still read. */}
-                        {(drafts || draftsError) && (
-                            <div className={filteredDrafts.length > 0 ? 'mb-6' : undefined}>
-                                {filteredDrafts.length > 0 && (
-                                    <div className="mb-3 text-xs uppercase tracking-wider text-white/50" style={HEAD}>
-                                        Added by agents · waiting for review ({filteredDrafts.length})
-                                    </div>
-                                )}
-                                <ArtistDraftsView endpoint="/api/admin/artist-drafts" drafts={drafts ? filteredDrafts : null} onChange={(next) => { setDrafts(next); loadWaitingDrafts(); }} loadError={draftsError} hideEmpty />
-                            </div>
-                        )}
-                        {filteredWaiting.length > 0 && (
-                            <div className="mb-6">
-                                <div className="mb-3 text-xs uppercase tracking-wider text-white/50" style={HEAD}>
-                                    Added by agents · approved, waiting for the artist ({filteredWaiting.length})
-                                </div>
-                                <ArtistDraftsView endpoint="/api/admin/artist-drafts" drafts={filteredWaiting} onChange={setWaitingDrafts} stage="waiting" hideEmpty />
-                            </div>
-                        )}
-                        {filteredJoined.length > 0 && (
-                            <div className="mb-6">
-                                <div className="mb-3 text-xs uppercase tracking-wider text-white/50" style={HEAD}>
-                                    Added by agents · joined ({filteredJoined.length})
-                                </div>
-                                <ArtistDraftsView endpoint="/api/admin/artist-drafts" drafts={filteredJoined} onChange={setJoinedDrafts} stage="joined" hideEmpty />
-                            </div>
-                        )}
+                        {draftsError && <p className="mb-3 text-sm text-red-400">Could not load the artists added by agents: {draftsError}</p>}
 
                         {loading ? (
                             <div className="py-12"><TORALoader size={48} label="Loading applications..." /></div>
-                        ) : filteredApplications.length === 0 ? (
-                            filteredDrafts.length + filteredWaiting.length + filteredJoined.length === 0 && <div className="py-12 text-center text-white/50">No applications found</div>
+                        ) : listRows.length === 0 ? (
+                            <div className="py-12 text-center text-white/50">No applications found</div>
                         ) : (
                             <>
                                 {isDesktop ? (
@@ -1555,7 +1636,9 @@ export default function AdminDashboard() {
                                         </tr>
                                     </thead>
                                     <tbody>
-                                        {filteredApplications.map((app) => {
+                                        {listRows.map((row) => {
+                                            if (row.kind === 'draft') return draftRow(row);
+                                            const { app } = row;
                                             const on = selectedId === app.id;
                                             return (
                                                 <tr
@@ -1599,7 +1682,10 @@ export default function AdminDashboard() {
                                 </div>
                                 ) : (
                                 <div>
-                                    {filteredApplications.map((app) => (
+                                    {listRows.map((row) => {
+                                        if (row.kind === 'draft') return draftRowPhone(row);
+                                        const { app } = row;
+                                        return (
                                         <div
                                             key={app.id}
                                             onClick={() => setSelectedId(app.id)}
@@ -1619,7 +1705,8 @@ export default function AdminDashboard() {
                                             {primaryButton(app)}
                                             {rowMenu(app)}
                                         </div>
-                                    ))}
+                                        );
+                                    })}
                                 </div>
                                 )}
                             </>
@@ -1628,12 +1715,12 @@ export default function AdminDashboard() {
                 </main>
 
                 {/* Detail: beside the list on wide screens, a sheet on phones and tablets */}
-                {view === 'applications' && selected && (
-                    <div className="fixed inset-0 z-40 lg:static lg:z-auto lg:w-[380px] lg:flex-none" {...(isWide ? {} : { role: 'dialog', 'aria-modal': true, 'aria-label': nameOf(selected) })}>
+                {view === 'applications' && (selected || selectedDraft) && (
+                    <div className="fixed inset-0 z-40 lg:static lg:z-auto lg:w-[380px] lg:flex-none" {...(isWide ? {} : { role: 'dialog', 'aria-modal': true, 'aria-label': selected ? nameOf(selected) : selectedDraft?.draft.profile.name })}>
                         <div className="absolute inset-0 bg-black/60 lg:hidden" onClick={() => setSelectedId(null)} />
-                        <div key={selected.id} ref={sheetRef} tabIndex={-1} className="absolute inset-x-0 bottom-0 top-10 overflow-y-auto outline-none rounded-t-2xl border-t border-white/15 bg-[#121216] px-4 pb-10 pt-3 md:left-auto md:top-0 md:w-[420px] md:rounded-none md:border-l md:border-t-0 md:px-5 md:pt-6 lg:sticky lg:bottom-auto lg:h-screen lg:w-full lg:border-white/[0.08]">
+                        <div key={selectedId} ref={sheetRef} tabIndex={-1} className="absolute inset-x-0 bottom-0 top-10 overflow-y-auto outline-none rounded-t-2xl border-t border-white/15 bg-[#121216] px-4 pb-10 pt-3 md:left-auto md:top-0 md:w-[420px] md:rounded-none md:border-l md:border-t-0 md:px-5 md:pt-6 lg:sticky lg:bottom-auto lg:h-screen lg:w-full lg:border-white/[0.08]">
                             <div className="mx-auto mb-3 h-1 w-10 rounded bg-white/15 md:hidden" />
-                            {detail(selected)}
+                            {selected ? detail(selected) : selectedDraft && draftDetail(selectedDraft)}
                         </div>
                     </div>
                 )}
@@ -1667,7 +1754,6 @@ export default function AdminDashboard() {
                     <div ref={phoneMenuRef} tabIndex={-1} className="absolute inset-x-0 bottom-0 rounded-t-2xl outline-none border-t border-white/15 bg-[#121216] px-3 pb-8 pt-3">
                         <div className="mx-auto mb-3 h-1 w-10 rounded bg-white/15" />
                         {(Object.keys(VIEWS) as (keyof typeof VIEWS)[]).map(navItem)}
-                        {verificationLink}
                         <div className="mt-3 flex items-center justify-between border-t border-white/10 px-3 pt-4">{navFooter}</div>
                     </div>
                 </div>
