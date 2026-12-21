@@ -79,10 +79,12 @@ const SKIPPED_EMAIL: Record<string, string> = {
   AGENT_PLAN_LAPSED: "the agent's Agent plan has lapsed",
 };
 
-export function ArtistDraftsView({ endpoint, drafts, onChange, loadError, hideEmpty }: {
+export function ArtistDraftsView({ endpoint, drafts, onChange, loadError, hideEmpty, waiting }: {
   endpoint: string;
   drafts: ArtistDraft[] | null;
   onChange: (next: ArtistDraft[]) => void;
+  /** Approved drafts the artist has not accepted yet: read-only, no Approve / Reject. */
+  waiting?: boolean;
   /** Set when the queue itself failed to load, so the view does not sit on "Loading…". */
   loadError?: string | null;
   /** Inside a larger list: an empty queue shows nothing, while a notice or error still does. */
@@ -93,6 +95,8 @@ export function ArtistDraftsView({ endpoint, drafts, onChange, loadError, hideEm
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [open, setOpen] = useState<Record<string, boolean>>({});
+  // Each draft is one line until opened, like an application row.
+  const [shown, setShown] = useState<Record<string, boolean>>({});
   // What an approval refused for: the draft stays in the queue, this says why.
   const [missing, setMissing] = useState<Record<string, string[]>>({});
 
@@ -158,8 +162,44 @@ export function ArtistDraftsView({ endpoint, drafts, onChange, loadError, hideEm
         const links = LINKS.filter(([key]) => p[key]).map(([key, label]) => <Link key={key} label={label} value={p[key] as string} />);
         const media = ([['Sets', p.sets], ['Releases', p.releases], ['Videos', p.videos], ['Highlights', p.pastHighlights]] as const)
           .map(([label, v]) => [label, list(v)] as const).filter(([, items]) => items.length);
+        // A refused approval opens the draft, so its "Missing" line is seen.
+        const expanded = !!shown[p.id] || !!missing[p.id];
+        const incomplete = !fullName || !c?.email || !c?.phone;
         return (
-          <div key={p.id} className="mb-3 rounded-xl border border-white/10 bg-white/[0.02] p-4 text-sm">
+          <div key={p.id} className="mb-2 rounded-xl border border-white/10 bg-white/[0.02] p-3 text-sm">
+            <button
+              type="button"
+              aria-expanded={expanded}
+              onClick={() => setShown((o) => ({ ...o, [p.id]: !expanded }))}
+              className="flex w-full items-center gap-3 text-left"
+            >
+              {isWebUrl(p.avatar)
+                // eslint-disable-next-line @next/next/no-img-element -- any host a profile points at; next/image needs each one listed
+                ? <img src={p.avatar} alt="" referrerPolicy="no-referrer" className="h-10 w-10 shrink-0 rounded-lg object-cover" />
+                : <div className="h-10 w-10 shrink-0 rounded-lg bg-white/5" />}
+              <div className="min-w-0 flex-1">
+                <div className="flex items-baseline gap-2">
+                  <span className="truncate font-semibold text-white">{p.name}</span>
+                  <span className="text-[10px] uppercase" style={{ color: ROLE_COLORS.ARTIST }}>artist</span>
+                </div>
+                <div className="truncate text-[12px] text-white/45">
+                  by {a?.name || 'an agent who no longer exists'}{a?.agencyName ? ` · ${a.agencyName}` : ''}{c?.email ? ` · ${c.email}` : ''}
+                </div>
+              </div>
+              {waiting
+                ? <span className="shrink-0 rounded border border-amber-300/40 px-1.5 py-px text-[11px] text-amber-300">waiting for the artist</span>
+                : incomplete && <span className="shrink-0 rounded border border-red-400/40 px-1.5 py-px text-[11px] text-red-300">details missing</span>}
+              <span aria-hidden className="w-4 shrink-0 text-center text-white/40">{expanded ? '−' : '+'}</span>
+            </button>
+
+            {expanded && (
+            <div className="mt-3 border-t border-white/[0.08] pt-3">
+            {waiting && (
+              <p className="mb-3 text-[13px] text-amber-200/80">
+                Approved, waiting for {c?.email || 'the artist'} to accept the invitation. The profile becomes theirs when they sign up with that address, and is deleted if nobody accepts within 90 days.
+                {' '}{a?.name || 'The agent'} can share the link again from their roster.
+              </p>
+            )}
             <div className="mb-3 inline-flex flex-wrap items-center gap-2 rounded-full border px-3 py-1 text-[12px]" style={{ borderColor: `${agentColor}66`, background: `${agentColor}1a` }}>
               {a?.avatar && isWebUrl(a.avatar) && (
                 // eslint-disable-next-line @next/next/no-img-element -- any host a profile points at; next/image needs each one listed
@@ -234,6 +274,7 @@ export function ArtistDraftsView({ endpoint, drafts, onChange, loadError, hideEm
               <p className="mt-3 text-[13px] text-red-300">Missing: {missing[p.id].join(', ')} — the agent has to add it before this can be approved.</p>
             )}
 
+            {!waiting && (
             <div className="mt-4 flex flex-wrap gap-3">
               <button
                 disabled={busy === p.id}
@@ -252,6 +293,9 @@ export function ArtistDraftsView({ endpoint, drafts, onChange, loadError, hideEm
                 Reject and delete
               </button>
             </div>
+            )}
+            </div>
+            )}
           </div>
         );
       })}

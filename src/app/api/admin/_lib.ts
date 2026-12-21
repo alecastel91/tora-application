@@ -65,8 +65,15 @@ export async function postReportAction(target: AdminTarget, req: NextRequest) {
   return proxyAdmin(target, `/reports/${postId}`, { method: 'POST', body: { action } });
 }
 
-/** Artist profiles agents built before the artist joined: TORA approves each before the agent can invite. */
-export const draftQueue = (target: AdminTarget) => proxyAdmin(target, '/artist-drafts?status=IN_REVIEW', { core: true });
+/**
+ * Artist profiles agents built before the artist joined: TORA approves each
+ * before the agent can invite. ?status=PENDING lists the approved ones still
+ * waiting for the artist to accept; anything else is the review queue.
+ */
+export const draftQueue = (target: AdminTarget, req?: NextRequest) => {
+  const status = req?.nextUrl.searchParams.get('status') === 'PENDING' ? 'PENDING' : 'IN_REVIEW';
+  return proxyAdmin(target, `/artist-drafts?status=${status}`, { core: true });
+};
 
 /**
  * POST { profileId, action, profileUpdatedAt?, email? } → /artist-drafts/:profileId/(approve|reject)

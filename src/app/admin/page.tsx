@@ -259,6 +259,9 @@ export default function AdminDashboard() {
     // Artist profiles agents built before the artist joined, waiting for TORA's approval.
     const [drafts, setDrafts] = useState<ArtistDraft[] | null>(null);
     const [draftsError, setDraftsError] = useState<string | null>(null);
+    // Approved drafts the artist has not accepted yet (status PENDING).
+    const [waitingDrafts, setWaitingDrafts] = useState<ArtistDraft[]>([]);
+    const loadWaitingDrafts = () => fetchDrafts("/api/admin/artist-drafts?status=PENDING").then(setWaitingDrafts).catch(() => { /* the list is a convenience */ });
     const openReports = (reports || []).filter((r) => r.status === 'OPEN').length;
     // "Invite all approved" run: null when idle; results accumulate batch by batch.
     const [bulk, setBulk] = useState<{
@@ -316,6 +319,7 @@ export default function AdminDashboard() {
         fetchDrafts("/api/admin/artist-drafts")
             .then((rows) => { if (!cancelled) setDrafts(rows); })
             .catch((e) => { if (!cancelled) setDraftsError(e instanceof Error ? e.message : String(e)); });
+        loadWaitingDrafts();
         return () => { cancelled = true; };
     }, [isAuthenticated]);
 
@@ -931,14 +935,19 @@ export default function AdminDashboard() {
     // Artists an agent added wait for review like a pending application, so
     // they sit in the same list under the same filters. They carry no campaign,
     // so a source or campaign filter hides them.
-    const draftsInTabs = useMemo(() => (drafts || []).filter((d) => {
-        if (roleFilter !== 'all' && roleFilter !== 'artist') return false;
-        if (sourceFilter !== 'all' || campaignFilter !== 'all') return false;
-        if (!query) return true;
-        return [d.profile.name, d.contact?.firstName, d.contact?.lastName, d.contact?.email, d.profile.city, d.createdBy?.name, d.createdBy?.agencyName, 'artist']
-            .some((v) => v?.toLowerCase().includes(query));
-    }), [drafts, roleFilter, sourceFilter, campaignFilter, query]);
-    const filteredDrafts = filter === 'all' || filter === 'pending' ? draftsInTabs : [];
+    // Approved ones waiting for the artist sit with the invited rows.
+    const draftsInTabs = useMemo(() => {
+        const matches = (d: ArtistDraft) => {
+            if (roleFilter !== 'all' && roleFilter !== 'artist') return false;
+            if (sourceFilter !== 'all' || campaignFilter !== 'all') return false;
+            if (!query) return true;
+            return [d.profile.name, d.contact?.firstName, d.contact?.lastName, d.contact?.email, d.profile.city, d.createdBy?.name, d.createdBy?.agencyName, 'artist']
+                .some((v) => v?.toLowerCase().includes(query));
+        };
+        return { review: (drafts || []).filter(matches), waiting: waitingDrafts.filter(matches) };
+    }, [drafts, waitingDrafts, roleFilter, sourceFilter, campaignFilter, query]);
+    const filteredDrafts = filter === 'all' || filter === 'pending' ? draftsInTabs.review : [];
+    const filteredWaiting = filter === 'all' || filter === 'invited' ? draftsInTabs.waiting : [];
 
     // I1: derived from the loaded rows, so new campaigns appear on their own.
     const sourceOptions = useMemo(() => distinctSources(applications), [applications]);
@@ -953,7 +962,11 @@ export default function AdminDashboard() {
         return { total: applications.length, pending: byStatus.PENDING || 0, approved: byStatus.APPROVED || 0 };
     }, [applications]);
     const tabCounts = useMemo(() => {
-        const counts: Record<string, number> = { all: inTabs.length + draftsInTabs.length, pending: draftsInTabs.length };
+        const counts: Record<string, number> = {
+            all: inTabs.length + draftsInTabs.review.length + draftsInTabs.waiting.length,
+            pending: draftsInTabs.review.length,
+            invited: draftsInTabs.waiting.length,
+        };
         for (const a of inTabs) { const k = a.status.toLowerCase(); counts[k] = (counts[k] || 0) + 1; }
         return counts;
     }, [inTabs, draftsInTabs]);
@@ -1493,14 +1506,22 @@ export default function AdminDashboard() {
                                         Added by agents · waiting for review ({filteredDrafts.length})
                                     </div>
                                 )}
-                                <ArtistDraftsView endpoint="/api/admin/artist-drafts" drafts={drafts ? filteredDrafts : null} onChange={setDrafts} loadError={draftsError} hideEmpty />
+                                <ArtistDraftsView endpoint="/api/admin/artist-drafts" drafts={drafts ? filteredDrafts : null} onChange={(next) => { setDrafts(next); loadWaitingDrafts(); }} loadError={draftsError} hideEmpty />
+                            </div>
+                        )}
+                        {filteredWaiting.length > 0 && (
+                            <div className="mb-6">
+                                <div className="mb-3 text-xs uppercase tracking-wider text-white/50" style={HEAD}>
+                                    Added by agents · approved, waiting for the artist ({filteredWaiting.length})
+                                </div>
+                                <ArtistDraftsView endpoint="/api/admin/artist-drafts" drafts={filteredWaiting} onChange={setWaitingDrafts} waiting hideEmpty />
                             </div>
                         )}
 
                         {loading ? (
                             <div className="py-12"><TORALoader size={48} label="Loading applications..." /></div>
                         ) : filteredApplications.length === 0 ? (
-                            filteredDrafts.length === 0 && <div className="py-12 text-center text-white/50">No applications found</div>
+                            filteredDrafts.length === 0 && filteredWaiting.length === 0 && <div className="py-12 text-center text-white/50">No applications found</div>
                         ) : (
                             <>
                                 {isDesktop ? (
