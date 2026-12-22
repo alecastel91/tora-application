@@ -1,10 +1,9 @@
 'use client';
 
 import { useDeferredValue, useEffect, useMemo, useState } from 'react';
-import { roleColor } from '@/lib/roleColors';
 import { roleName } from '@/lib/roleName';
 import { timeAgo } from './timeAgo';
-import { TH, TD, HEAD, BODY, initials } from './ui';
+import { TH, TD, HEAD, BODY, Avatar, roleDot } from './ui';
 
 /**
  * Every public page (torahub.io/@slug): the live ones, and the ones a member
@@ -36,8 +35,6 @@ const PROBLEM: Record<string, string> = {
   PROFILE_UNAVAILABLE: 'Profile unavailable',
 };
 
-const isWebUrl = (v: unknown): v is string => typeof v === 'string' && /^https?:\/\/\S+$/i.test(v.trim());
-
 async function fetchPages(status: Tab): Promise<PublicPage[]> {
   const res = await fetch(`/api/admin/public-pages?status=${status}`, { credentials: 'include', cache: 'no-store' });
   const data = await res.json();
@@ -48,7 +45,7 @@ async function fetchPages(status: Tab): Promise<PublicPage[]> {
 export function PublicPagesView({ isDesktop }: { isDesktop: boolean }) {
   const [tab, setTab] = useState<Tab>('LIVE');
   const [pages, setPages] = useState<Record<Tab, PublicPage[] | null>>({ LIVE: null, PENDING: null });
-  const [error, setError] = useState<string | null>(null);
+  const [errors, setErrors] = useState<Record<Tab, string | null>>({ LIVE: null, PENDING: null });
   const [search, setSearch] = useState('');
   const query = useDeferredValue(search).trim().toLowerCase();
 
@@ -58,7 +55,7 @@ export function PublicPagesView({ isDesktop }: { isDesktop: boolean }) {
     for (const [t] of TABS) {
       fetchPages(t)
         .then((rows) => { if (!cancelled) setPages((p) => ({ ...p, [t]: rows })); })
-        .catch((e) => { if (!cancelled) setError(e instanceof Error ? e.message : String(e)); });
+        .catch((e) => { if (!cancelled) setErrors((p) => ({ ...p, [t]: e instanceof Error ? e.message : String(e) })); });
     }
     return () => { cancelled = true; };
   }, []);
@@ -71,16 +68,13 @@ export function PublicPagesView({ isDesktop }: { isDesktop: boolean }) {
   const status = (p: PublicPage) => (p.problem
     ? <span className="text-amber-300/90">{PROBLEM[p.problem] || p.problem}</span>
     : <span className="text-white/55">Live</span>);
-  const avatar = (p: PublicPage) => (isWebUrl(p.avatar)
-    // eslint-disable-next-line @next/next/no-img-element -- any host a profile points at; next/image needs each one listed
-    ? <img src={p.avatar} alt="" referrerPolicy="no-referrer" className="h-8 w-8 flex-none rounded-full object-cover" />
-    : <div className="grid h-8 w-8 flex-none place-items-center rounded-full border border-white/10 bg-white/[0.06] text-xs text-white/60" style={HEAD}>{initials(p.name)}</div>);
   const role = (p: PublicPage) => (
     <span className="inline-flex items-center gap-1.5">
-      <span className="inline-block h-2 w-2 flex-none rounded-full" style={{ backgroundColor: roleColor(p.role) }} />
+      {roleDot(p.role)}
       {roleName(p.role)}
     </span>
   );
+  const error = errors[tab];
   const loading = pages[tab] === null && !error;
 
   return (
@@ -99,7 +93,7 @@ export function PublicPagesView({ isDesktop }: { isDesktop: boolean }) {
             style={HEAD}
           >
             {label}
-            <span className={`ml-1.5 text-xs ${tab === t ? 'text-white' : 'text-white/35'}`} style={BODY}>{pages[t]?.length ?? '…'}</span>
+            <span className={`ml-1.5 text-xs ${tab === t ? 'text-white' : 'text-white/35'}`} style={BODY}>{pages[t]?.length ?? (errors[t] ? '!' : '…')}</span>
           </button>
         ))}
       </div>
@@ -114,8 +108,8 @@ export function PublicPagesView({ isDesktop }: { isDesktop: boolean }) {
 
       {error && <p className="mb-3 text-sm text-red-400">Could not load the public pages: {error}</p>}
       {loading && <p className="py-12 text-center text-white/40">Loading…</p>}
-      {!loading && pages[tab] && shown.length === 0 && (
-        <div className="py-12 text-center text-white/50">{tab === 'LIVE' ? 'No live public pages' : 'Nobody is waiting for their page'}</div>
+      {pages[tab] && shown.length === 0 && (
+        <div className="py-12 text-center text-white/50">{query && pages[tab].length > 0 ? 'No page matches your search' : tab === 'LIVE' ? 'No live public pages' : 'Nobody is waiting for their page'}</div>
       )}
 
       {shown.length > 0 && (isDesktop ? (
@@ -136,7 +130,7 @@ export function PublicPagesView({ isDesktop }: { isDesktop: boolean }) {
                 <tr key={p.profileId} onClick={p.problem ? undefined : () => window.open(href(p), '_blank', 'noopener')} className={p.problem ? '' : 'cursor-pointer hover:bg-white/[0.03]'}>
                   <td className={TD}>
                     <div className="flex min-w-0 max-w-[260px] items-center gap-2.5">
-                      {avatar(p)}
+                      <Avatar name={p.name} src={p.avatar} />
                       <div className="min-w-0">
                         <div className="truncate font-semibold">{p.name}</div>
                         <div className="truncate text-xs text-white/40">{p.email}</div>
@@ -162,7 +156,7 @@ export function PublicPagesView({ isDesktop }: { isDesktop: boolean }) {
           {shown.map((p) => {
             const body = (
               <>
-                {avatar(p)}
+                <Avatar name={p.name} src={p.avatar} />
                 <div className="min-w-0 flex-1">
                   <div className="truncate font-semibold">{p.name}</div>
                   <div className="truncate text-xs text-white/40">{[roleName(p.role), p.city, timeAgo(p.updatedAt)].filter(Boolean).join(' · ')}</div>

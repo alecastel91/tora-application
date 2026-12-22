@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { ROLE_COLORS } from '@/lib/roleColors';
 import { DAY_MONTH_YEAR } from './timeAgo';
-import { HEAD, initials, box } from './ui';
+import { HEAD, Avatar, box, isWebUrl } from './ui';
 
 /**
  * Artist profiles an agent built before the artist joined. TORA approves each
@@ -50,9 +50,8 @@ export async function fetchDrafts(endpoint: string): Promise<ArtistDraft[]> {
 }
 
 // Everything below was typed by an agent, not by us: a link is only a link
-// when it is http(s) — never javascript: or data: — and the media fields are
-// JSON whose shape this page does not get to assume.
-const isWebUrl = (v: unknown): v is string => typeof v === 'string' && /^https?:\/\/\S+$/i.test(v.trim());
+// when it is http(s) (isWebUrl), and the media fields are JSON whose shape
+// this page does not get to assume.
 const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
 const urlOf = (v: unknown) => (typeof v === 'string' ? v : (v as { url?: unknown } | null)?.url);
 const titleOf = (v: unknown) => {
@@ -195,10 +194,7 @@ export function DraftDetail({ draft: d, stage, endpoint, onChange, onNotice }: {
 
       {box('Added by', (
         <div className="flex items-center gap-2.5">
-          {a?.avatar && isWebUrl(a.avatar)
-            // eslint-disable-next-line @next/next/no-img-element -- any host a profile points at; next/image needs each one listed
-            ? <img src={a.avatar} alt="" referrerPolicy="no-referrer" className="h-8 w-8 rounded-full object-cover" />
-            : <span className="h-8 w-8 rounded-full" style={{ background: `${agentColor}33` }} />}
+          <Avatar name={a?.name || '?'} src={a?.avatar} />
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-1.5">
               <span className="font-semibold text-white">{a?.name || 'an agent who no longer exists'}</span>
@@ -296,7 +292,7 @@ export function ArtistDraftsView({ endpoint, drafts, onChange, loadError }: {
         return (
           <div key={d.profile.id} className="mb-2 rounded-xl border border-white/10 bg-white/[0.02] p-3 text-sm">
             <button type="button" aria-expanded={open} onClick={() => { setShown(open ? null : d.profile.id); setNotice(null); }} className="flex w-full items-center gap-3 text-left">
-              <DraftAvatar draft={d} />
+              <Avatar name={d.profile.name} src={d.profile.avatar} />
               <div className="min-w-0 flex-1">
                 <div className="truncate font-semibold text-white">{d.profile.name}</div>
                 <div className="truncate text-[12px] text-white/45">by {d.createdBy?.name || 'an agent who no longer exists'}{d.createdBy?.agencyName ? ` · ${d.createdBy.agencyName}` : ''}</div>
@@ -309,13 +305,4 @@ export function ArtistDraftsView({ endpoint, drafts, onChange, loadError }: {
       })}
     </div>
   );
-}
-
-/** The profile photo when the agent added one, else the initials, as on an application row. */
-export function DraftAvatar({ draft, big = false }: { draft: ArtistDraft; big?: boolean }) {
-  const size = big ? 'h-12 w-12 text-lg' : 'h-8 w-8 text-xs';
-  return isWebUrl(draft.profile.avatar)
-    // eslint-disable-next-line @next/next/no-img-element -- any host a profile points at; next/image needs each one listed
-    ? <img src={draft.profile.avatar} alt="" referrerPolicy="no-referrer" className={`${size} flex-none rounded-full object-cover`} />
-    : <div className={`${size} grid flex-none place-items-center rounded-full border border-white/10 bg-white/[0.06] text-white/60`} style={HEAD}>{initials(draft.profile.name)}</div>;
 }

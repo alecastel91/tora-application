@@ -491,7 +491,8 @@ export function ApplicationForm({ onSubmit, onStepChange }: ApplicationFormProps
             setStep(1);
             releaseLock();
             // After the step animation: put the applicant on the missing field.
-            setTimeout(() => document.getElementById('promoter-kind')?.focus(), 450);
+            const missing = role === 'Promoter' && !promoterKind ? 'promoter-kind' : 'profile-name';
+            setTimeout(() => document.getElementById(missing)?.focus(), 450);
             return;
         }
 
@@ -543,7 +544,7 @@ export function ApplicationForm({ onSubmit, onStepChange }: ApplicationFormProps
                     instagram: instagramHandle,
                     resident_advisor: residentAdvisor || null,
                     soundcloud: soundcloud || null,
-                    agency_name: agencyName || null,
+                    agency_name: (role === 'Agent' && agencyName.trim()) || null,
                     website: website || null,
                     linkedin: linkedin || null,
                     venue_capacity: radio ? null : venueCapacity || null,
@@ -895,7 +896,14 @@ export function ApplicationForm({ onSubmit, onStepChange }: ApplicationFormProps
                                 className="mx-auto flex flex-col items-center"
                                 style={{ width: '328px' }}
                             >
-                                <form onSubmit={(e) => { e.preventDefault(); if (firstName.trim() && lastName.trim() && hasProfileName && (role !== 'Promoter' || promoterKind)) nextStep(); else if (!hasProfileName) setNameMissing(true); }} className="space-y-10 w-full flex flex-col items-center">
+                                <form onSubmit={(e) => {
+                                    e.preventDefault();
+                                    if (firstName.trim() && lastName.trim() && hasProfileName && (role !== 'Promoter' || promoterKind)) { nextStep(); return; }
+                                    // Spaces alone pass the browser's "required": empty the field so it shows.
+                                    if (!firstName.trim()) setFirstName('');
+                                    if (!lastName.trim()) setLastName('');
+                                    if (!hasProfileName) setNameMissing(true);
+                                }} className="space-y-10 w-full flex flex-col items-center">
                                     <div className="w-full text-center space-y-6">
                                         <motion.p
                                             initial={{ opacity: 0, y: -10 }}
@@ -941,6 +949,7 @@ export function ApplicationForm({ onSubmit, onStepChange }: ApplicationFormProps
                                             </div>
                                         )}
                                         <InfraredInput
+                                            id="profile-name"
                                             label=""
                                             placeholder={
                                                 radio ? t('radio_station_name') :
@@ -964,9 +973,7 @@ export function ApplicationForm({ onSubmit, onStepChange }: ApplicationFormProps
                                                 className="text-center text-sm md:text-base py-5 font-tech"
                                             />
                                         )}
-                                        {role === 'Agent'
-                                            ? <p role={nameMissing ? 'alert' : undefined} className={`text-xs tracking-wide text-center mt-2 ${nameMissing ? 'text-red-400' : 'text-white/40'}`}>{t('agent_or_agency_hint')}</p>
-                                            : <p className="text-white/40 text-xs tracking-wide text-center mt-2">{t('profile_name_hint')}</p>}
+                                        <p role={nameMissing ? 'alert' : undefined} className={`text-xs tracking-wide text-center mt-2 ${nameMissing ? 'text-red-400' : 'text-white/40'}`}>{t(role === 'Agent' ? 'agent_or_agency_hint' : 'profile_name_hint')}</p>
                                         {role === 'Venue' && (
                                             <div className="space-y-2">
                                                 <label className="flex items-center justify-center gap-3 text-white/60 text-xs md:text-sm cursor-pointer" style={{ fontFamily: 'var(--font-space-grotesk), var(--font-rajdhani), sans-serif' }}>

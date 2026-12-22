@@ -7,14 +7,14 @@ import { InsightsView } from "./InsightsView";
 import { ModerationView, fetchReports, type Report } from "./ModerationView";
 import { OrganisationsView } from "./OrganisationsView";
 import { ReferralRewardsView } from "./ReferralRewardsView";
-import { DraftDetail, DraftAvatar, DRAFT_STAGE_LABEL, draftDate, fetchDrafts, type ArtistDraft, type DraftStage } from "./ArtistDraftsView";
+import { DraftDetail, DRAFT_STAGE_LABEL, draftDate, fetchDrafts, type ArtistDraft, type DraftStage } from "./ArtistDraftsView";
 import { VerificationView, fetchVerificationQueue, type PendingProfile } from "./VerificationView";
 import { PublicPagesView } from "./PublicPagesView";
 import { AdminPushToggle, isStandalone } from "./AdminPushToggle";
 import { roleColor } from "@/lib/roleColors";
 import { normLang } from "@/lib/langCode";
 import { timeAgo, calendarDay } from "./timeAgo";
-import { TAG, CHIP, TH, TD, HEAD, BODY, initials, box } from "./ui";
+import { TAG, CHIP, TH, TD, HEAD, BODY, Avatar, roleDot, box } from "./ui";
 import { roleName } from "@/lib/roleName";
 import { noProfileReason } from "@/lib/noProfileReason";
 import { isRadio as isRadioKind, inviteRole as inviteRoleOf, inviteKind as inviteKindOf } from "@/lib/promoterKind";
@@ -245,6 +245,7 @@ export default function AdminDashboard() {
     // Profiles waiting for an identity decision: the Verification view and its nav count.
     const [verifyQueue, setVerifyQueue] = useState<PendingProfile[] | null>(null);
     const [verifyError, setVerifyError] = useState<string | null>(null);
+    const showVerifyQueue = (rows: PendingProfile[]) => { setVerifyQueue(rows); setVerifyError(null); };
     const verifyPendingCount = verifyQueue?.length ?? 0;
     // What Standard gives today (FOUNDING / LAUNCH / STANDARD), from the server's phase.
     const [autoPackage, setAutoPackage] = useState<string | null>(null);
@@ -307,23 +308,22 @@ export default function AdminDashboard() {
         if (v && Object.hasOwn(VIEWS, v)) selectView(v as keyof typeof VIEWS);
     }, []);
 
-    // Opening Verification shows the queue as it is now, not as it was at login.
-    useEffect(() => {
-        if (!isAuthenticated || view !== 'verification') return;
-        let cancelled = false;
-        fetchVerificationQueue()
-            .then((rows) => { if (!cancelled) { setVerifyQueue(rows); setVerifyError(null); } })
-            .catch((e) => { if (!cancelled) setVerifyError(e instanceof Error ? e.message : String(e)); });
-        return () => { cancelled = true; };
-    }, [isAuthenticated, view]);
-
-    // The queues behind the nav counts: verification, reports, agents' drafts.
+    // The verification queue feeds its nav count from login, and opening the
+    // view shows it as it is now.
+    const inVerification = view === 'verification';
     useEffect(() => {
         if (!isAuthenticated) return;
         let cancelled = false;
         fetchVerificationQueue()
-            .then((rows) => { if (!cancelled) setVerifyQueue(rows); })
+            .then((rows) => { if (!cancelled) showVerifyQueue(rows); })
             .catch((e) => { if (!cancelled) setVerifyError(e instanceof Error ? e.message : String(e)); });
+        return () => { cancelled = true; };
+    }, [isAuthenticated, inVerification]);
+
+    // The other queues behind the nav counts: reports, agents' drafts.
+    useEffect(() => {
+        if (!isAuthenticated) return;
+        let cancelled = false;
         fetchReports("/api/admin/moderation")
             .then((rows) => { if (!cancelled) setReports(rows); })
             .catch((e) => { if (!cancelled) setReportsError(e instanceof Error ? e.message : String(e)); });
@@ -1076,10 +1076,6 @@ export default function AdminDashboard() {
         </>
     );
 
-    const roleDot = (role: string) => (
-        <span className="inline-block h-2 w-2 flex-none rounded-full" style={{ backgroundColor: roleColor(role) }} />
-    );
-
     // Promoter type (or "Radio station" on a Venue row) as a quiet tag.
     const kindLabel = (app: Application) => (isRadio(app) ? 'Radio station' : app.role === 'Promoter' ? PROMOTER_KIND_LABELS[app.promoter_kind || ''] : undefined);
 
@@ -1137,12 +1133,6 @@ export default function AdminDashboard() {
             </div>
         );
     };
-
-    const avatar = (app: Application, big = false) => (
-        <div className={`grid flex-none place-items-center rounded-full border border-white/10 bg-white/[0.06] text-white/60 ${big ? 'h-12 w-12 text-lg' : 'h-8 w-8 text-xs'}`} style={HEAD}>
-            {initials(nameOf(app))}
-        </div>
-    );
 
     const primaryButton = (app: Application, size: 'row' | 'panel' = 'row') => {
         const action = primaryAction(app);
@@ -1326,7 +1316,7 @@ export default function AdminDashboard() {
         return (
             <>
                 <div className="mb-4 flex items-start gap-3">
-                    {avatar(app, true)}
+                    <Avatar name={nameOf(app)} big />
                     <div className="min-w-0 flex-1">
                         <h2 className="break-words text-2xl font-bold uppercase leading-tight tracking-wide" style={HEAD}>{nameOf(app)}</h2>
                         <div className="mt-1.5 flex flex-wrap gap-1.5 text-xs text-white/60">
@@ -1400,11 +1390,11 @@ export default function AdminDashboard() {
                 onKeyDown={(e) => {
                     if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); setSelectedId(row.id); }
                 }}
-                className={`cursor-pointer transition-colors duration-500 ${on ? 'bg-infrared/[0.07]' : 'hover:bg-white/[0.03]'}`}
+                className={`cursor-pointer transition-colors duration-500 ${on || flashId === row.id ? 'bg-infrared/[0.07]' : 'hover:bg-white/[0.03]'}`}
             >
                 <td className={`${TD} ${on ? 'shadow-[inset_2px_0_0_#FF3366]' : ''}`}>
                     <div className="flex min-w-0 max-w-[240px] items-center gap-2.5">
-                        <DraftAvatar draft={d} />
+                        <Avatar name={d.profile.name} src={d.profile.avatar} />
                         <div className="min-w-0">
                             <div className="truncate font-semibold">{d.profile.name}</div>
                             <div className="truncate text-xs text-white/40">{draftContactName(d)}</div>
@@ -1414,7 +1404,7 @@ export default function AdminDashboard() {
                 <td className={TD}>
                     <div className="flex flex-wrap items-center gap-1.5 text-sm text-white/65">{roleDot('Artist')}Artist{addedByTag}</div>
                 </td>
-                <td className={`${TD} hidden whitespace-nowrap text-sm text-white/40 2xl:table-cell`}>{d.profile.city}{d.profile.country ? `, ${d.profile.country}` : ''}</td>
+                <td className={`${TD} hidden whitespace-nowrap text-sm text-white/40 2xl:table-cell`}>{[d.profile.city, d.profile.country].filter(Boolean).join(', ')}</td>
                 <td className={`${TD} hidden whitespace-nowrap text-sm text-white/40 lg:table-cell`}>
                     {timeAgo(d.createdAt)}
                     <div className="text-xs text-white/35">by {draftBy(d)}</div>
@@ -1427,8 +1417,8 @@ export default function AdminDashboard() {
     const draftRowPhone = (row: DraftRow) => {
         const d = row.draft;
         return (
-            <div key={row.id} onClick={() => setSelectedId(row.id)} className="flex items-center gap-3 border-b border-white/[0.08] py-3">
-                <DraftAvatar draft={d} />
+            <div key={row.id} onClick={() => setSelectedId(row.id)} className={`flex items-center gap-3 border-b border-white/[0.08] py-3 transition-colors duration-500 ${flashId === row.id ? 'bg-infrared/[0.07]' : ''}`}>
+                <Avatar name={d.profile.name} src={d.profile.avatar} />
                 <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-1.5">
                         {roleDot('Artist')}
@@ -1445,7 +1435,7 @@ export default function AdminDashboard() {
     const draftDetail = (row: DraftRow) => (
         <>
             <div className="mb-4 flex items-start gap-3">
-                <DraftAvatar draft={row.draft} big />
+                <Avatar name={row.draft.profile.name} src={row.draft.profile.avatar} big />
                 <div className="min-w-0 flex-1">
                     <h2 className="break-words text-2xl font-bold uppercase leading-tight tracking-wide" style={HEAD}>{row.draft.profile.name}</h2>
                     <div className="mt-1.5 flex flex-wrap gap-1.5 text-xs text-white/60">
@@ -1502,7 +1492,7 @@ export default function AdminDashboard() {
                     {view === 'organisations' && <OrganisationsView />}
                     {view === 'referrals' && <ReferralRewardsView />}
                     {view === 'publicPages' && <PublicPagesView isDesktop={isDesktop} />}
-                    {view === 'verification' && <VerificationView queue={verifyQueue} onChange={setVerifyQueue} loadError={verifyError} isDesktop={isDesktop} />}
+                    {view === 'verification' && <VerificationView queue={verifyQueue} onChange={showVerifyQueue} loadError={verifyError} isDesktop={isDesktop} />}
                     {view === 'moderation' && <ModerationView endpoint="/api/admin/moderation" reports={reports} onChange={setReports} loadError={reportsError} />}
 
                     {view === 'applications' && (<>
@@ -1655,7 +1645,7 @@ export default function AdminDashboard() {
                                                 >
                                                     <td className={`${TD} ${on ? 'shadow-[inset_2px_0_0_#FF3366]' : ''}`}>
                                                         <div className="flex min-w-0 max-w-[240px] items-center gap-2.5">
-                                                            {avatar(app)}
+                                                            <Avatar name={nameOf(app)} />
                                                             <div className="min-w-0">
                                                                 <div className="truncate font-semibold">{nameOf(app)}</div>
                                                                 <div className="truncate text-xs text-white/40">{app.first_name} {app.last_name}</div>
@@ -1693,7 +1683,7 @@ export default function AdminDashboard() {
                                             onClick={() => setSelectedId(app.id)}
                                             className={`flex items-center gap-3 border-b border-white/[0.08] py-3 transition-colors duration-500 ${flashId === app.id ? 'bg-infrared/[0.07]' : ''}`}
                                         >
-                                            {avatar(app)}
+                                            <Avatar name={nameOf(app)} />
                                             <div className="min-w-0 flex-1">
                                                 <div className="flex items-center gap-1.5">
                                                     {roleDot(app.role)}

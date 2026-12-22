@@ -1,11 +1,10 @@
 'use client';
 
 import { useState } from 'react';
-import { roleColor } from '@/lib/roleColors';
 import { roleName } from '@/lib/roleName';
 import { timeAgo } from './timeAgo';
 import { instagramUrl } from './instagramUrl';
-import { TH, TD, HEAD, initials } from './ui';
+import { TH, TD, HEAD, Avatar, roleDot } from './ui';
 
 /**
  * Verification queue — Phase 1 of the @tora.verify identity challenge.
@@ -59,28 +58,23 @@ export function VerificationView({ queue, onChange, loadError, isDesktop }: {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
-        body: JSON.stringify({ reviewedBy: 'dashboard' }),
+        // What the decision was made on, so the backend can refuse it if the
+        // member changed their Instagram or code after this list loaded.
+        body: JSON.stringify({ code: p.verifyCode, instagram: p.instagram }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || `Failed to ${action}`);
     } catch (e) {
       setError(e instanceof Error ? e.message : `Failed to ${action}`);
     }
-    try { onChange(await fetchVerificationQueue()); } catch { /* the next load says enough */ }
+    // The row on screen is out of date if this fails: say so, unless the decision itself failed.
+    try { onChange(await fetchVerificationQueue()); } catch { setError((prev) => prev ?? `${p.name}: done, but the list could not be refreshed. Reload the page.`); }
     setBusy(null);
   };
 
   const instagram = (p: PendingProfile) => (p.instagram
     ? <a href={instagramUrl(p.instagram)} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()} className="text-infrared hover:underline">{p.instagram}</a>
     : <span className="text-amber-300/80">no Instagram on profile</span>);
-
-  const avatar = (p: PendingProfile) => (
-    <div className="grid h-8 w-8 flex-none place-items-center rounded-full border border-white/10 bg-white/[0.06] text-xs text-white/60" style={HEAD}>
-      {initials(p.name)}
-    </div>
-  );
-
-  const roleDot = (role: string) => <span className="inline-block h-2 w-2 flex-none rounded-full" style={{ backgroundColor: roleColor(role) }} />;
 
   const status = (p: PendingProfile) => (
     <span className={dmSent(p) ? 'text-white' : 'text-white/55'}>
@@ -146,7 +140,7 @@ export function VerificationView({ queue, onChange, loadError, isDesktop }: {
                 <tr key={p.id} className="hover:bg-white/[0.03]">
                   <td className={TD}>
                     <div className="flex min-w-0 max-w-[240px] items-center gap-2.5">
-                      {avatar(p)}
+                      <Avatar name={p.name} />
                       <div className="min-w-0">
                         <div className="truncate font-semibold">{p.name}</div>
                         <div className="truncate text-xs text-white/40">{p.user.email}</div>
@@ -172,7 +166,7 @@ export function VerificationView({ queue, onChange, loadError, isDesktop }: {
           {queue.map((p) => (
             <div key={p.id} className="border-b border-white/[0.08] py-3">
               <div className="flex items-center gap-3">
-                {avatar(p)}
+                <Avatar name={p.name} />
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-1.5">
                     {roleDot(p.role)}
