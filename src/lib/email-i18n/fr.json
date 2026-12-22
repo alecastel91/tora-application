@@ -227,7 +227,8 @@
     "button": "Postuler maintenant",
     "note": "L'invitation est liée à cette adresse e-mail et expire dans 90 jours.",
     "founding": "Postulez avant que TORA n'ouvre à tous pour devenir membre fondateur.",
-    "footReason": "Vous recevez cet e-mail car {{inviterName}} vous a invité sur TORA."
+    "footReason": "Vous recevez cet e-mail car {{inviterName}} vous a invité sur TORA.",
+    "agency": "{{inviterName}} vous invite à rejoindre {{agency}} sur TORA."
   },
   "premiumConfirmed": {
     "subject": "Votre abonnement TORA est actif",

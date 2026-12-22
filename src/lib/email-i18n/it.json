@@ -227,7 +227,8 @@
     "button": "Candidati ora",
     "note": "L'invito è legato a questo indirizzo email e scade tra 90 giorni.",
     "founding": "Fai domanda prima che TORA apra a tutti per entrare come membro fondatore.",
-    "footReason": "Ricevi questa email perché {{inviterName}} ti ha invitato su TORA."
+    "footReason": "Ricevi questa email perché {{inviterName}} ti ha invitato su TORA.",
+    "agency": "{{inviterName}} ti ha invitato a entrare in {{agency}} su TORA."
   },
   "premiumConfirmed": {
     "subject": "Il tuo abbonamento TORA è attivo",

@@ -287,7 +287,8 @@
     "button": "Apply now",
     "note": "The invitation is tied to this email address and expires in 90 days.",
     "founding": "Apply to become a founding member before TORA opens to everyone.",
-    "footReason": "You are receiving this because {{inviterName}} invited you to TORA."
+    "footReason": "You are receiving this because {{inviterName}} invited you to TORA.",
+    "agency": "{{inviterName}} invited you to join {{agency}} on TORA."
   },
   "premiumConfirmed": {
     "_meta": [

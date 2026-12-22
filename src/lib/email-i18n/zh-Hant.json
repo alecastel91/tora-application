@@ -227,7 +227,8 @@
     "button": "立即申請",
     "note": "此邀請與這個電子郵件地址綁定，並會在 90 天後失效。",
     "founding": "在 TORA 全面開放前申請成為創始會員。",
-    "footReason": "你收到這封電子郵件，是因為 {{inviterName}} 邀請你加入 TORA。"
+    "footReason": "你收到這封電子郵件，是因為 {{inviterName}} 邀請你加入 TORA。",
+    "agency": "{{inviterName}} 邀請你在 TORA 上加入 {{agency}}。"
   },
   "premiumConfirmed": {
     "subject": "你的 TORA 訂閱已生效",

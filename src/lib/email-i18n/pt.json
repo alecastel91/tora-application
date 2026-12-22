@@ -220,14 +220,15 @@
     "step3.bodyAgent": "Confirme o e-mail da sua agência, o do domínio do site. O selo indica que o perfil passou pela verificação."
   },
   "referral": {
-    "subject": "{{inviterName}} convidou você para a TORA",
-    "preheader": "{{inviterName}} convidou você para entrar na TORA.",
-    "heading": "{{inviterName}} convidou você para a TORA",
-    "lead": "A TORA é uma rede por convite que reúne artistas, agentes, promotores e venues para fazer contatos, negociar bookings e organizar turnês internacionais. {{inviterName}} convidou você.",
+    "subject": "{{inviterName}} convidou você para o TORA",
+    "preheader": "{{inviterName}} convidou você para entrar no TORA.",
+    "heading": "{{inviterName}} convidou você para o TORA",
+    "lead": "O TORA é uma rede por convite que reúne artistas, agentes, promotores e venues para fazer contatos, negociar bookings e organizar turnês internacionais. {{inviterName}} convidou você.",
     "button": "Candidate-se agora",
     "note": "O convite está vinculado a este endereço de email e expira em 90 dias.",
-    "founding": "Candidate-se a membro fundador antes de a TORA abrir para todos.",
-    "footReason": "Você está recebendo este email porque {{inviterName}} convidou você para a TORA."
+    "founding": "Candidate-se a membro fundador antes de o TORA abrir para todos.",
+    "footReason": "Você está recebendo este email porque {{inviterName}} convidou você para o TORA.",
+    "agency": "{{inviterName}} convidou você para entrar na {{agency}} no TORA."
   },
   "premiumConfirmed": {
     "subject": "Sua assinatura da TORA está ativa",

@@ -227,7 +227,8 @@
     "button": "Solicítalo ahora",
     "note": "La invitación está vinculada a esta dirección de correo y caduca en 90 días.",
     "founding": "Presenta tu solicitud para ser miembro fundador antes de que TORA abra para todos.",
-    "footReason": "Recibes este correo porque {{inviterName}} te ha invitado a TORA."
+    "footReason": "Recibes este correo porque {{inviterName}} te ha invitado a TORA.",
+    "agency": "{{inviterName}} te invitó a unirte a {{agency}} en TORA."
   },
   "premiumConfirmed": {
     "subject": "Tu suscripción a TORA está activa",
