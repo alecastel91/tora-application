@@ -3,6 +3,9 @@ import { roleName } from './roleName';
 // The app's promoterKind values (tora-app AddProfileScreen / artistPage.promoter*).
 export const PROMOTER_KINDS = ['PERSON', 'BRAND', 'RADIO'] as const;
 
+/** The kinds as the admin shows them. */
+export const PROMOTER_KIND_LABELS: Record<string, string> = { PERSON: 'Person', BRAND: 'Party brand', RADIO: 'Radio station' };
+
 // One rule for the form, /admin, Invite all and the apply route: a radio
 // station (picked under Promoter, or ticked on a Venue) joins as a Promoter
 // of kind RADIO; only promoters carry a kind. Roles read in either spelling

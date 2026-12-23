@@ -3,7 +3,8 @@
 import { useState } from 'react';
 import { ROLE_COLORS } from '@/lib/roleColors';
 import { DAY_MONTH_YEAR } from './timeAgo';
-import { HEAD, Avatar, box, isWebUrl } from './ui';
+import { ProfileBoxes, type ProfileContent } from './ProfileBoxes';
+import { HEAD, Avatar, box } from './ui';
 
 /**
  * Artist profiles an agent built before the artist joined. TORA approves each
@@ -25,14 +26,7 @@ type Agent = { profileId: string; name: string; avatar: string | null; agencyNam
 export type ArtistDraft = {
   status: string;
   createdAt: string;
-  profile: {
-    id: string; name: string; avatar: string | null; bio: string | null; bioLong: string | null;
-    city: string | null; country: string | null; zone: string | null; genres: string[]; label: string | null; playStyles: string[];
-    instagram: string | null; soundcloud: string | null; spotify: string | null; residentAdvisor: string | null;
-    website: string | null; bandcamp: string | null; mixtape: string | null;
-    photos: unknown; pressPhotos: unknown; sets: unknown; releases: unknown; videos: unknown; pastHighlights: unknown;
-    updatedAt: string;
-  };
+  profile: ProfileContent;
   createdBy: Agent | null;
   /** The artist's private details, as an application gives them; approval emails the invitation here. */
   contact: { firstName: string | null; lastName: string | null; phone: string | null; email: string | null } | null;
@@ -49,33 +43,12 @@ export async function fetchDrafts(endpoint: string): Promise<ArtistDraft[]> {
   return data.drafts;
 }
 
-// Everything below was typed by an agent, not by us: a link is only a link
-// when it is http(s) (isWebUrl), and the media fields are JSON whose shape
-// this page does not get to assume.
-const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
-const urlOf = (v: unknown) => (typeof v === 'string' ? v : (v as { url?: unknown } | null)?.url);
-const titleOf = (v: unknown) => {
-  const o = (v ?? {}) as { title?: unknown; venue?: unknown; url?: unknown };
-  return String(o.title || o.venue || o.url || '').slice(0, 80);
-};
-
 const agentColor = ROLE_COLORS.AGENT;
 
 // Contact details were typed by the agent too: only a plain address becomes a
 // mailto, only digits (and a leading +) go into a tel: link.
 const isEmail = (v: string) => /^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/.test(v.trim());
 const telOf = (v: string) => v.replace(/[^\d+]/g, '').replace(/(?!^)\+/g, '');
-
-const LINKS = [
-  ['instagram', 'Instagram'], ['soundcloud', 'SoundCloud'], ['spotify', 'Spotify'], ['residentAdvisor', 'RA'],
-  ['bandcamp', 'Bandcamp'], ['website', 'Website'], ['mixtape', 'Mix'],
-] as const;
-
-function Link({ label, value }: { label: string; value: string }) {
-  return isWebUrl(value)
-    ? <a href={value.trim()} target="_blank" rel="noopener noreferrer nofollow" className="text-white/80 underline decoration-white/25 hover:text-white">{label}</a>
-    : <span className="text-white/60">{label}: {value}</span>;
-}
 
 /** Why an approval did not email the artist (200 { artistEmailSkipped }). */
 const SKIPPED_EMAIL: Record<string, string> = {
@@ -111,7 +84,6 @@ export function DraftDetail({ draft: d, stage, endpoint, onChange, onNotice }: {
 }) {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [bioOpen, setBioOpen] = useState(false);
   // What an approval refused for: the draft stays in the queue, this says why.
   const [missing, setMissing] = useState<string[] | null>(null);
 
@@ -156,12 +128,6 @@ export function DraftDetail({ draft: d, stage, endpoint, onChange, onNotice }: {
   };
 
   const fullName = [c?.firstName, c?.lastName].filter(Boolean).join(' ');
-  const place = [p.city, p.zone, p.country].filter(Boolean).join(' · ');
-  // Once each: the same picture is often both a photo and a press photo.
-  const pictures = [...new Set([...list(p.photos), ...list(p.pressPhotos)].map(urlOf).filter(isWebUrl))];
-  const links = LINKS.filter(([key]) => p[key]).map(([key, label]) => <Link key={key} label={label} value={p[key] as string} />);
-  const media = ([['Sets', p.sets], ['Releases', p.releases], ['Videos', p.videos], ['Highlights', p.pastHighlights]] as const)
-    .map(([label, v]) => [label, list(v)] as const).filter(([, items]) => items.length);
   const btn = 'h-10 flex-1 rounded-lg text-sm uppercase tracking-wider disabled:opacity-50';
   const missingText = <em className="not-italic text-red-300">missing</em>;
 
@@ -219,41 +185,7 @@ export function DraftDetail({ draft: d, stage, endpoint, onChange, onNotice }: {
         </dl>
       ))}
 
-      {box('Profile', (
-        <div className="space-y-2">
-          {place && <p className="text-white/70">{place}</p>}
-          {(p.genres.length > 0 || p.playStyles.length > 0 || p.label) && (
-            <p className="text-[13px] text-white/60">
-              {[p.genres.join(', '), p.playStyles.join(', ').toLowerCase().replace(/_/g, ' '), p.label && `label ${p.label}`].filter(Boolean).join(' · ')}
-            </p>
-          )}
-          {p.bio && <p className="whitespace-pre-wrap text-white/85">{p.bio}</p>}
-          {p.bioLong && (bioOpen
-            ? <p className="whitespace-pre-wrap text-white/70">{p.bioLong}</p>
-            : <button className="text-[12px] text-white/45 underline" onClick={() => setBioOpen(true)}>full bio</button>)}
-          {links.length > 0 && <div className="flex flex-wrap gap-x-3 gap-y-1 text-[13px]">{links}</div>}
-          {!place && !p.bio && links.length === 0 && <p className="text-white/40">Nothing filled in yet</p>}
-        </div>
-      ))}
-
-      {pictures.length > 0 && box(`Photos (${pictures.length})`, (
-        <div className="flex flex-wrap gap-2">
-          {pictures.slice(0, 12).map((src) => (
-            <a key={src} href={src} target="_blank" rel="noopener noreferrer nofollow">
-              {/* eslint-disable-next-line @next/next/no-img-element -- any host a profile points at; next/image needs each one listed */}
-              <img src={src} alt="" referrerPolicy="no-referrer" className="h-20 w-20 rounded-lg object-cover" />
-            </a>
-          ))}
-        </div>
-      ))}
-
-      {media.length > 0 && box('Music and highlights', (
-        <div className="space-y-0.5 text-[12px] text-white/55">
-          {media.map(([label, items]) => (
-            <p key={label}><span className="text-white/40">{label} ({items.length}): </span>{items.slice(0, 4).map(titleOf).filter(Boolean).join(' · ')}</p>
-          ))}
-        </div>
-      ))}
+      <ProfileBoxes profile={p} />
 
       {box('History', (
         <div className="space-y-1 text-white/55">

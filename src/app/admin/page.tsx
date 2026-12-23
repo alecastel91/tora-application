@@ -17,9 +17,9 @@ import { timeAgo, calendarDay } from "./timeAgo";
 import { TAG, CHIP, TH, TD, HEAD, BODY, Avatar, roleDot, box } from "./ui";
 import { roleName } from "@/lib/roleName";
 import { noProfileReason } from "@/lib/noProfileReason";
-import { isRadio as isRadioKind, inviteRole as inviteRoleOf, inviteKind as inviteKindOf } from "@/lib/promoterKind";
-import { instagramUrl } from "./instagramUrl";
-import { raProfileUrl } from "@/lib/publicProfile";
+import { PROMOTER_KIND_LABELS, isRadio as isRadioKind, inviteRole as inviteRoleOf, inviteKind as inviteKindOf } from "@/lib/promoterKind";
+import { LINK_LABELS, profileLink, type LinkKey } from "./profileLinks";
+import { MemberProfiles } from "./MemberProfiles";
 import {
     type RowAttribution, sourceKey, sourceLabel, campaignDetail, mediumLabel, referrerLabel,
     distinctSources, distinctCampaigns, matchesAttribution, DIRECT,
@@ -34,9 +34,6 @@ import { TORALoader } from "@/components/ui/TORALoader";
 // (Next.js proxy → backend service_role). Direct anon Supabase reads
 // stopped working when we enabled RLS to close the PII leak.
 const envMode = process.env.NEXT_PUBLIC_ENV_MODE || 'production';
-
-// The app's promoterKind values, as the admin shows them.
-const PROMOTER_KIND_LABELS: Record<string, string> = { PERSON: 'Person', BRAND: 'Party brand', RADIO: 'Radio station' };
 
 // Backend refusal codes for POST /waitlist/:id/remind, as admin alerts.
 const REMIND_ERRORS: Record<string, string> = {
@@ -174,12 +171,6 @@ const PACKAGE_LABELS: Record<string, string> = { STANDARD: 'Standard', FOUNDING:
 const STANDARD_NOW: Record<string, string> = { FOUNDING: 'Standard (Founding member)', LAUNCH: 'Standard (Launch)' };
 
 const nameOf = (a: Application) => a.profile_name || `${a.first_name} ${a.last_name}`;
-const withHttp = (url: string) => { const u = url.trim(); return /^https?:\/\//i.test(u) ? u : `https://${u}`; };
-// A handle ("@foo", "foo") or a pasted link, with or without https://.
-const profileUrl = (value: string, domain: RegExp, toUrl: (handle: string) => string) => {
-    const v = value.trim();
-    return /^https?:\/\//i.test(v) || domain.test(v) ? withHttp(v) : toUrl(v.replace(/^@+/, ''));
-};
 // "Direct", or where the visit came from.
 const sourceText = (a: Application) => (sourceKey(a.attribution) === DIRECT ? 'Direct' : sourceLabel(a.attribution));
 
@@ -1290,15 +1281,12 @@ export default function AdminDashboard() {
         return box('Status', <p className="text-sm text-white/70">{STATUS_LABELS[st] || st}</p>);
     };
 
-    const links = (app: Application) => {
-        const out: [string, string][] = [];
-        if (app.instagram?.trim()) out.push(['Instagram', instagramUrl(app.instagram)]);
-        if (app.resident_advisor?.trim()) out.push(['Resident Advisor', profileUrl(app.resident_advisor, /ra\.co|residentadvisor\.net/i, raProfileUrl)]);
-        if (app.soundcloud?.trim()) out.push(['SoundCloud', profileUrl(app.soundcloud, /soundcloud\.com/i, h => `https://soundcloud.com/${h}`)]);
-        if (app.website?.trim()) out.push(['Website', withHttp(app.website)]);
-        if (app.linkedin?.trim()) out.push(['LinkedIn', profileUrl(app.linkedin, /linkedin\.com/i, h => `https://www.linkedin.com/in/${h}`)]);
-        return out;
-    };
+    const links = (app: Application) => ([
+        ['instagram', app.instagram], ['residentAdvisor', app.resident_advisor], ['soundcloud', app.soundcloud],
+        ['website', app.website], ['linkedin', app.linkedin],
+    ] as [LinkKey, string | null][]).flatMap(([key, value]) => (value?.trim()
+        ? [{ label: LINK_LABELS[key], value: value.trim(), href: profileLink(key, value, app.role) }]
+        : []));
 
     const detail = (app: Application) => {
         const kind = kindLabel(app);
@@ -1313,6 +1301,8 @@ export default function AdminDashboard() {
             ['Language', languageName(app.language)],
         ];
         const linkList = links(app);
+        // Approving another role profile adds it to the member's account at once: that row stays INVITED.
+        const isMember = app.status === 'SIGNED_UP' || (app.application_type === 'ADD_PROFILE' && app.status === 'INVITED');
         return (
             <>
                 <div className="mb-4 flex items-start gap-3">
@@ -1334,6 +1324,7 @@ export default function AdminDashboard() {
                     </button>
                 </div>
                 {nextStep(app)}
+                {isMember && <MemberProfiles key={app.id} applicationId={app.id} env={envMode} />}
                 {box('Applicant', (
                     <dl className="grid grid-cols-[104px_1fr] gap-x-3 gap-y-1.5 text-sm">
                         {rows.filter(([, v]) => v).map(([k, v]) => (
@@ -1341,10 +1332,11 @@ export default function AdminDashboard() {
                         ))}
                     </dl>
                 ))}
-                {linkList.length > 0 && box('Links', (
+                {linkList.length > 0 && box(isMember ? 'Links in the application' : 'Links', (
                     <div className="flex flex-wrap gap-1.5">
-                        {linkList.map(([label, href]) => (
-                            <a key={label} href={href} target="_blank" rel="noopener noreferrer" className="rounded-md border border-white/15 px-2.5 py-1 text-xs text-white hover:bg-white/5">{label} ↗</a>
+                        {linkList.map(({ label, value, href }) => (href
+                            ? <a key={label} href={href} target="_blank" rel="noopener noreferrer nofollow" className="rounded-md border border-white/15 px-2.5 py-1 text-xs text-white hover:bg-white/5">{label} ↗</a>
+                            : <span key={label} className="break-all px-1 py-1 text-xs text-white/60">{label}: {value}</span>
                         ))}
                     </div>
                 ))}

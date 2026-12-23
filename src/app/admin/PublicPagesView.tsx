@@ -2,6 +2,7 @@
 
 import { useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { roleName } from '@/lib/roleName';
+import { publicPageHref, PAGE_PROBLEM } from './publicPage';
 import { timeAgo } from './timeAgo';
 import { TH, TD, HEAD, BODY, Avatar, roleDot } from './ui';
 
@@ -28,12 +29,6 @@ type PublicPage = {
 
 type Tab = 'LIVE' | 'PENDING';
 const TABS: [Tab, string][] = [['LIVE', 'Live'], ['PENDING', 'Not live yet']];
-
-const PROBLEM: Record<string, string> = {
-  VERIFICATION_REQUIRED: 'Not verified yet',
-  ROLE_NOT_PUBLIC: 'Role has no public page',
-  PROFILE_UNAVAILABLE: 'Profile unavailable',
-};
 
 async function fetchPages(status: Tab): Promise<PublicPage[]> {
   const res = await fetch(`/api/admin/public-pages?status=${status}`, { credentials: 'include', cache: 'no-store' });
@@ -63,10 +58,10 @@ export function PublicPagesView({ isDesktop }: { isDesktop: boolean }) {
   const shown = useMemo(() => (pages[tab] || []).filter((p) => !query
     || [p.name, p.slug, p.email, p.city, p.country, roleName(p.role)].some((v) => v?.toLowerCase().includes(query))), [pages, tab, query]);
 
-  const href = (p: PublicPage) => `/@${encodeURIComponent(p.slug)}`;
+  const href = (p: PublicPage) => publicPageHref(p.slug);
   const place = (p: PublicPage) => [p.city, p.country].filter(Boolean).join(', ');
   const status = (p: PublicPage) => (p.problem
-    ? <span className="text-amber-300/90">{PROBLEM[p.problem] || p.problem}</span>
+    ? <span className="text-amber-300/90">{PAGE_PROBLEM[p.problem] || p.problem}</span>
     : <span className="text-white/55">Live</span>);
   const role = (p: PublicPage) => (
     <span className="inline-flex items-center gap-1.5">
@@ -111,6 +106,8 @@ export function PublicPagesView({ isDesktop }: { isDesktop: boolean }) {
       {pages[tab] && shown.length === 0 && (
         <div className="py-12 text-center text-white/50">{query && pages[tab].length > 0 ? 'No page matches your search' : tab === 'LIVE' ? 'No live public pages' : 'Nobody is waiting for their page'}</div>
       )}
+
+      {tab === 'PENDING' && shown.length > 0 && <p className="mb-3 text-[13px] text-white/45">Switched on by the member, but there is no page to open until the reason shown is resolved.</p>}
 
       {shown.length > 0 && (isDesktop ? (
         <div className="overflow-x-auto">
