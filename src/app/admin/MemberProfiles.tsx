@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { roleName } from '@/lib/roleName';
 import { ProfileBoxes, type ProfileContent } from './ProfileBoxes';
-import { publicPageHref, PAGE_PROBLEM } from './publicPage';
+import { PublicPageStatus, type PublicPageState } from './publicPage';
 import { DAY_MONTH_YEAR, timeAgo } from './timeAgo';
 import { Avatar, box, roleDot } from './ui';
 
@@ -11,8 +11,7 @@ type MemberProfile = {
   profile: ProfileContent & { role: string };
   verifyStatus: string | null;
   joinedAt: string;
-  /** Null when the page is switched off; `problem` says why a switched-on page is not live. */
-  publicPage: { slug: string; problem: string | null } | null;
+  publicPage: PublicPageState;
 };
 
 /**
@@ -66,11 +65,7 @@ export function MemberProfiles({ applicationId, env }: { applicationId: string; 
                 <dt className="text-white/40">Joined</dt><dd className="text-white">{DAY_MONTH_YEAR.format(new Date(joinedAt))}</dd>
                 <dt className="text-white/40">Last edit</dt><dd className="text-white">{timeAgo(p.updatedAt)}</dd>
                 <dt className="text-white/40">Public page</dt>
-                <dd className="break-words text-white">
-                  {!page ? 'Switched off'
-                    : page.problem ? <span className="text-amber-300/90">Not live: {PAGE_PROBLEM[page.problem] || page.problem}</span>
-                    : <a href={publicPageHref(page.slug)} target="_blank" rel="noopener noreferrer" className="text-infrared hover:underline">Open public page ↗</a>}
-                </dd>
+                <dd className="break-words text-white"><PublicPageStatus page={page} /></dd>
               </dl>
             </>
           ))}

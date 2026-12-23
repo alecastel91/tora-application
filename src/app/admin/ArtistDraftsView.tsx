@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { ROLE_COLORS } from '@/lib/roleColors';
 import { DAY_MONTH_YEAR } from './timeAgo';
 import { ProfileBoxes, type ProfileContent } from './ProfileBoxes';
+import { PublicPageStatus, type PublicPageState } from './publicPage';
 import { HEAD, Avatar, box } from './ui';
 
 /**
@@ -30,9 +31,10 @@ export type ArtistDraft = {
   createdBy: Agent | null;
   /** The artist's private details, as an application gives them; approval emails the invitation here. */
   contact: { firstName: string | null; lastName: string | null; phone: string | null; email: string | null } | null;
-  /** Claimed drafts only (status=CLAIMED): when the artist accepted, and their verification. */
+  /** Claimed drafts only (status=CLAIMED): when the artist accepted, their verification and public page. */
   claimedAt?: string | null;
   verifyStatus?: string | null;
+  publicPage?: PublicPageState;
 };
 
 /** Fetch the review queue through an admin proxy endpoint. */
@@ -152,10 +154,13 @@ export function DraftDetail({ draft: d, stage, endpoint, onChange, onNotice }: {
         </p>
       ))}
       {stage === 'joined' && box('Status', (
-        <p className="text-white/70">
-          Signed up{d.claimedAt ? ` ${DAY_MONTH_YEAR.format(new Date(d.claimedAt))}` : ''}: the profile became theirs, with {a?.name || 'the agent'} connected as their agent.
-          {d.verifyStatus ? ` Verification: ${d.verifyStatus.toLowerCase().replace(/_/g, ' ')}.` : ''}
-        </p>
+        <div className="space-y-2 text-white/70">
+          <p>
+            Signed up{d.claimedAt ? ` ${DAY_MONTH_YEAR.format(new Date(d.claimedAt))}` : ''}: the profile became theirs, with {a?.name || 'the agent'} connected as their agent.
+            {d.verifyStatus ? ` Verification: ${d.verifyStatus.toLowerCase().replace(/_/g, ' ')}.` : ''}
+          </p>
+          {d.publicPage !== undefined && <p><span className="text-white/40">Public page: </span><PublicPageStatus page={d.publicPage} /></p>}
+        </div>
       ))}
 
       {box('Added by', (
