@@ -3,9 +3,10 @@
 import { useState } from 'react';
 import { ROLE_COLORS } from '@/lib/roleColors';
 import { DAY_MONTH_YEAR } from './timeAgo';
+import { getJson } from './getJson';
 import { ProfileBoxes, type ProfileContent } from './ProfileBoxes';
 import { PublicPageStatus, type PublicPageState } from './publicPage';
-import { HEAD, Avatar, box } from './ui';
+import { HEAD, Avatar, box, words, Rows } from './ui';
 
 /**
  * Artist profiles an agent built before the artist joined. TORA approves each
@@ -39,10 +40,7 @@ export type ArtistDraft = {
 
 /** Fetch the review queue through an admin proxy endpoint. */
 export async function fetchDrafts(endpoint: string): Promise<ArtistDraft[]> {
-  const res = await fetch(endpoint, { credentials: 'include', cache: 'no-store' });
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
-  return data.drafts;
+  return (await getJson<{ drafts: ArtistDraft[] }>(endpoint)).drafts;
 }
 
 const agentColor = ROLE_COLORS.AGENT;
@@ -157,7 +155,7 @@ export function DraftDetail({ draft: d, stage, endpoint, onChange, onNotice }: {
         <div className="space-y-2 text-white/70">
           <p>
             Signed up{d.claimedAt ? ` ${DAY_MONTH_YEAR.format(new Date(d.claimedAt))}` : ''}: the profile became theirs, with {a?.name || 'the agent'} connected as their agent.
-            {d.verifyStatus ? ` Verification: ${d.verifyStatus.toLowerCase().replace(/_/g, ' ')}.` : ''}
+            {d.verifyStatus ? ` Verification: ${words(d.verifyStatus)}.` : ''}
           </p>
           {d.publicPage !== undefined && <p><span className="text-white/40">Public page: </span><PublicPageStatus page={d.publicPage} /></p>}
         </div>
@@ -177,17 +175,15 @@ export function DraftDetail({ draft: d, stage, endpoint, onChange, onNotice }: {
       ))}
 
       {box('Artist contact', (
-        <dl className="grid grid-cols-[104px_1fr] gap-x-3 gap-y-1.5">
-          <dt className="text-white/40">Legal name</dt><dd className="break-words text-white">{fullName || missingText}</dd>
-          <dt className="text-white/40">Email</dt>
-          <dd className="break-all text-white">{c?.email
-            ? (isEmail(c.email) ? <a href={`mailto:${c.email.trim()}`} className="hover:underline">{c.email}</a> : c.email)
-            : missingText}</dd>
-          <dt className="text-white/40">Phone</dt>
-          <dd className="text-white">{c?.phone
+        <Rows rows={[
+          ['Legal name', fullName || missingText],
+          ['Email', c?.email
+            ? <span className="break-all">{isEmail(c.email) ? <a href={`mailto:${c.email.trim()}`} className="hover:underline">{c.email}</a> : c.email}</span>
+            : missingText],
+          ['Phone', c?.phone
             ? (telOf(c.phone).replace('+', '').length >= 5 ? <a href={`tel:${telOf(c.phone)}`} className="hover:underline">{c.phone}</a> : c.phone)
-            : missingText}</dd>
-        </dl>
+            : missingText],
+        ]} />
       ))}
 
       <ProfileBoxes profile={p} />

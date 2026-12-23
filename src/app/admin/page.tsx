@@ -14,7 +14,7 @@ import { AdminPushToggle, isStandalone } from "./AdminPushToggle";
 import { roleColor } from "@/lib/roleColors";
 import { normLang } from "@/lib/langCode";
 import { timeAgo, calendarDay } from "./timeAgo";
-import { TAG, CHIP, TH, TD, HEAD, BODY, Avatar, roleDot, box } from "./ui";
+import { TAG, CHIP, TH, TD, HEAD, BODY, Avatar, roleDot, box, Rows } from "./ui";
 import { roleName } from "@/lib/roleName";
 import { noProfileReason } from "@/lib/noProfileReason";
 import { PROMOTER_KIND_LABELS, isRadio as isRadioKind, inviteRole as inviteRoleOf, inviteKind as inviteKindOf } from "@/lib/promoterKind";
@@ -1326,11 +1326,7 @@ export default function AdminDashboard() {
                 {nextStep(app)}
                 {isMember && <MemberProfiles key={app.id} applicationId={app.id} env={envMode} />}
                 {box('Applicant', (
-                    <dl className="grid grid-cols-[104px_1fr] gap-x-3 gap-y-1.5 text-sm">
-                        {rows.filter(([, v]) => v).map(([k, v]) => (
-                            <div key={k} className="contents"><dt className="text-white/40">{k}</dt><dd className="break-words text-white">{v}</dd></div>
-                        ))}
-                    </dl>
+                    <div className="text-sm"><Rows rows={rows.filter(([, v]) => v)} /></div>
                 ))}
                 {linkList.length > 0 && box(isMember ? 'Links in the application' : 'Links', (
                     <div className="flex flex-wrap gap-1.5">

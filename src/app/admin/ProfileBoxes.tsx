@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { PROVIDER_LABEL, STORE_LABEL } from '@/lib/publicProfile';
 import { PROMOTER_KIND_LABELS } from '@/lib/promoterKind';
 import { LINK_LABELS, profileLink, type LinkKey } from './profileLinks';
-import { box, isWebUrl } from './ui';
+import { box, isWebUrl, words, Rows } from './ui';
 
 /** A profile as its owner (or, for a draft, the agent) has filled it in. */
 export type ProfileContent = {
@@ -27,7 +27,6 @@ const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
 const items = (v: unknown): Item[] => list(v).map((i) => (i && typeof i === 'object' ? i as Item : { url: i }));
 const urlOf = (v: unknown) => (typeof v === 'string' ? v : (v as { url?: unknown } | null)?.url);
 const join = (parts: unknown[], by = ' · ') => parts.filter((p) => (typeof p === 'string' && p.trim()) || typeof p === 'number').join(by);
-const words = (v: string) => v.toLowerCase().replace(/_/g, ' ');
 
 const A = ({ href, children }: { href: string; children: React.ReactNode }) => (
   <a href={href.trim()} target="_blank" rel="noopener noreferrer nofollow" className="text-white/80 underline decoration-white/25 hover:text-white">{children}</a>
@@ -78,7 +77,7 @@ export function ProfileBoxes({ profile: p }: { profile: ProfileContent }) {
   const links = (Object.keys(LINK_LABELS) as LinkKey[]).flatMap((key) => {
     const value = p[key]?.trim();
     if (!value) return [];
-    const href = profileLink(key, value, p.role);
+    const href = profileLink(key, value, p.role ?? 'Artist');
     return [href
       ? <A key={key} href={href}>{LINK_LABELS[key]}</A>
       : <span key={key} className="break-all text-white/60">{LINK_LABELS[key]}: {value}</span>];
@@ -94,17 +93,13 @@ export function ProfileBoxes({ profile: p }: { profile: ProfileContent }) {
   return (
     <>
       {(filled || (!pictures.length && !media.length)) && box('Profile', (
-        <div className="space-y-2">
+        <div className="space-y-2 break-words">
           {place && <p className="text-white/70">{place}</p>}
           {facts && <p className="text-[13px] text-white/60">{facts}</p>}
-          {roleRows.length > 0 && (
-            <dl className="grid grid-cols-[104px_1fr] gap-x-3 gap-y-1.5">
-              {roleRows.map(([k, v]) => <div key={k} className="contents"><dt className="text-white/40">{k}</dt><dd className="break-words text-white">{v}</dd></div>)}
-            </dl>
-          )}
-          {p.bio && <p className="whitespace-pre-wrap break-words text-white/85">{p.bio}</p>}
+          {roleRows.length > 0 && <Rows rows={roleRows} />}
+          {p.bio && <p className="whitespace-pre-wrap text-white/85">{p.bio}</p>}
           {p.bioLong && (bioOpen
-            ? <p className="whitespace-pre-wrap break-words text-white/70">{p.bioLong}</p>
+            ? <p className="whitespace-pre-wrap text-white/70">{p.bioLong}</p>
             : <button className="text-[12px] text-white/45 underline" onClick={() => setBioOpen(true)}>full bio</button>)}
           {links.length > 0 && <div className="flex flex-wrap gap-x-3 gap-y-1 text-[13px]">{links}</div>}
           {!filled && <p className="text-white/40">Nothing filled in yet</p>}

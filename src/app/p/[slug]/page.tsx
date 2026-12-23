@@ -136,7 +136,8 @@ function profileLinks(p: PublicProfile) {
   return [
     l.website && { key: "website", label: "Website", href: safeHttpUrl(l.website) },
     l.instagram && { key: "instagram", label: "Instagram", href: `https://instagram.com/${l.instagram.replace(/^@/, "")}` },
-    l.residentAdvisor && { key: "residentAdvisor", label: "Resident Advisor", href: raProfileUrl(l.residentAdvisor) },
+    // A bare name is an artist's page (/dj/…): any other role needs the full link.
+    l.residentAdvisor && (p.role === "ARTIST" || safeHttpUrl(l.residentAdvisor)) && { key: "residentAdvisor", label: "Resident Advisor", href: raProfileUrl(l.residentAdvisor) },
     l.soundcloud && { key: "soundcloud", label: "SoundCloud", href: safeHttpUrl(l.soundcloud) },
     l.bandcamp && { key: "bandcamp", label: "Bandcamp", href: safeHttpUrl(l.bandcamp) },
     l.spotify && { key: "spotify", label: "Spotify", href: safeHttpUrl(l.spotify) },

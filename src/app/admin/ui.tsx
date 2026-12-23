@@ -20,7 +20,7 @@ export function Avatar({ name, src, big = false }: { name: string; src?: string 
     const size = big ? 'h-12 w-12 text-lg' : 'h-8 w-8 text-xs';
     return isWebUrl(src)
         // eslint-disable-next-line @next/next/no-img-element -- any host a profile points at; next/image needs each one listed
-        ? <img src={src} alt="" referrerPolicy="no-referrer" className={`${size} flex-none rounded-full object-cover`} />
+        ? <img src={src} alt="" loading="lazy" referrerPolicy="no-referrer" className={`${size} flex-none rounded-full object-cover`} />
         : <div className={`${size} grid flex-none place-items-center rounded-full border border-white/10 bg-white/[0.06] text-white/60`} style={HEAD}>{initials(name)}</div>;
 }
 
@@ -33,3 +33,15 @@ export const box = (label: string, children: React.ReactNode) => (
         {children}
     </div>
 );
+
+/** Label and value lines inside a box. */
+export const Rows = ({ rows }: { rows: readonly (readonly [string, React.ReactNode])[] }) => (
+    <dl className="grid grid-cols-[104px_minmax(0,1fr)] gap-x-3 gap-y-1.5">
+        {rows.map(([label, value]) => (
+            <div key={label} className="contents"><dt className="text-white/40">{label}</dt><dd className="break-words text-white">{value}</dd></div>
+        ))}
+    </dl>
+);
+
+/** An API code as words: "PENDING_REVIEW" → "pending review". */
+export const words = (code: string) => code.toLowerCase().replace(/_/g, ' ');

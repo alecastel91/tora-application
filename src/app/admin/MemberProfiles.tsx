@@ -2,10 +2,11 @@
 
 import { useEffect, useState } from 'react';
 import { roleName } from '@/lib/roleName';
+import { getJson } from './getJson';
 import { ProfileBoxes, type ProfileContent } from './ProfileBoxes';
 import { PublicPageStatus, type PublicPageState } from './publicPage';
 import { DAY_MONTH_YEAR, timeAgo } from './timeAgo';
-import { Avatar, box, roleDot } from './ui';
+import { Avatar, box, roleDot, words, Rows } from './ui';
 
 type MemberProfile = {
   profile: ProfileContent & { role: string };
@@ -25,16 +26,9 @@ export function MemberProfiles({ applicationId, env }: { applicationId: string; 
 
   useEffect(() => {
     let cancelled = false;
-    (async () => {
-      try {
-        const res = await fetch(`/api/admin/waitlist/${applicationId}/profiles?env=${env}`, { credentials: 'include', cache: 'no-store' });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
-        if (!cancelled) setProfiles(data.profiles || []);
-      } catch (e) {
-        if (!cancelled) setError(e instanceof Error ? e.message : String(e));
-      }
-    })();
+    getJson<{ profiles?: MemberProfile[] }>(`/api/admin/waitlist/${applicationId}/profiles?env=${env}`)
+      .then((data) => { if (!cancelled) setProfiles(data.profiles || []); })
+      .catch((e) => { if (!cancelled) setError(e instanceof Error ? e.message : String(e)); });
     return () => { cancelled = true; };
   }, [applicationId, env, attempt]);
 
@@ -51,7 +45,7 @@ export function MemberProfiles({ applicationId, env }: { applicationId: string; 
     <div className="text-sm">
       {profiles.map(({ profile: p, verifyStatus, joinedAt, publicPage: page }) => (
         <section key={p.id}>
-          {box(`On TORA as ${roleName(p.role)}`, (
+          {box('On TORA', (
             <>
               <div className="mb-3 flex items-center gap-2.5">
                 <Avatar name={p.name} src={p.avatar} />
@@ -60,13 +54,12 @@ export function MemberProfiles({ applicationId, env }: { applicationId: string; 
                   <div className="flex items-center gap-1.5 text-xs text-white/45">{roleDot(p.role)}{roleName(p.role)}</div>
                 </div>
               </div>
-              <dl className="grid grid-cols-[104px_1fr] gap-x-3 gap-y-1.5">
-                <dt className="text-white/40">Verification</dt><dd className="text-white">{(verifyStatus || 'UNVERIFIED').toLowerCase().replace(/_/g, ' ')}</dd>
-                <dt className="text-white/40">Joined</dt><dd className="text-white">{DAY_MONTH_YEAR.format(new Date(joinedAt))}</dd>
-                <dt className="text-white/40">Last edit</dt><dd className="text-white">{timeAgo(p.updatedAt)}</dd>
-                <dt className="text-white/40">Public page</dt>
-                <dd className="break-words text-white"><PublicPageStatus page={page} /></dd>
-              </dl>
+              <Rows rows={[
+                ['Verification', words(verifyStatus || 'UNVERIFIED')],
+                ['Joined', DAY_MONTH_YEAR.format(new Date(joinedAt))],
+                ['Last edit', timeAgo(p.updatedAt)],
+                ['Public page', <PublicPageStatus key="page" page={page} />],
+              ]} />
             </>
           ))}
           <ProfileBoxes profile={p} />

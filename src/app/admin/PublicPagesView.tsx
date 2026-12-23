@@ -2,7 +2,8 @@
 
 import { useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { roleName } from '@/lib/roleName';
-import { publicPageHref, PAGE_PROBLEM } from './publicPage';
+import { getJson } from './getJson';
+import { publicPageHref, pageProblem } from './publicPage';
 import { timeAgo } from './timeAgo';
 import { TH, TD, HEAD, BODY, Avatar, roleDot } from './ui';
 
@@ -31,10 +32,7 @@ type Tab = 'LIVE' | 'PENDING';
 const TABS: [Tab, string][] = [['LIVE', 'Live'], ['PENDING', 'Not live yet']];
 
 async function fetchPages(status: Tab): Promise<PublicPage[]> {
-  const res = await fetch(`/api/admin/public-pages?status=${status}`, { credentials: 'include', cache: 'no-store' });
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
-  return data.pages || [];
+  return (await getJson<{ pages?: PublicPage[] }>(`/api/admin/public-pages?status=${status}`)).pages || [];
 }
 
 export function PublicPagesView({ isDesktop }: { isDesktop: boolean }) {
@@ -61,7 +59,7 @@ export function PublicPagesView({ isDesktop }: { isDesktop: boolean }) {
   const href = (p: PublicPage) => publicPageHref(p.slug);
   const place = (p: PublicPage) => [p.city, p.country].filter(Boolean).join(', ');
   const status = (p: PublicPage) => (p.problem
-    ? <span className="text-amber-300/90">{PAGE_PROBLEM[p.problem] || p.problem}</span>
+    ? <span className="text-amber-300/90">{pageProblem(p.problem)}</span>
     : <span className="text-white/55">Live</span>);
   const role = (p: PublicPage) => (
     <span className="inline-flex items-center gap-1.5">

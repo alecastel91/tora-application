@@ -377,6 +377,7 @@ export function ApplicationForm({ onSubmit, onStepChange }: ApplicationFormProps
     const radio = isRadio(role, promoterKind);
     // An agent names themselves, their agency, or both; every other role names its profile.
     const hasProfileName = !!(profileName.trim() || (role === 'Agent' && agencyName.trim()));
+    const kindMissing = role === 'Promoter' && !promoterKind;
     const submitRole = inviteRole(role, promoterKind);
 
     // Notify parent component when step changes
@@ -482,7 +483,7 @@ export function ApplicationForm({ onSubmit, onStepChange }: ApplicationFormProps
         // A draft saved before the promoter type existed, or an agent's from
         // before the agency moved to step 1, can reach this step without
         // what step 1 now asks: back to it.
-        if ((role === 'Promoter' && !promoterKind) || !hasProfileName) {
+        if (kindMissing || !hasProfileName) {
             if (!hasProfileName) setNameMissing(true);
             setLoading(false);
             if (lockRef.current) return;
@@ -491,7 +492,7 @@ export function ApplicationForm({ onSubmit, onStepChange }: ApplicationFormProps
             setStep(1);
             releaseLock();
             // After the step animation: put the applicant on the missing field.
-            const missing = role === 'Promoter' && !promoterKind ? 'promoter-kind' : 'profile-name';
+            const missing = kindMissing ? 'promoter-kind' : 'profile-name';
             setTimeout(() => document.getElementById(missing)?.focus(), 450);
             return;
         }
@@ -898,7 +899,7 @@ export function ApplicationForm({ onSubmit, onStepChange }: ApplicationFormProps
                             >
                                 <form onSubmit={(e) => {
                                     e.preventDefault();
-                                    if (firstName.trim() && lastName.trim() && hasProfileName && (role !== 'Promoter' || promoterKind)) { nextStep(); return; }
+                                    if (firstName.trim() && lastName.trim() && hasProfileName && !kindMissing) { nextStep(); return; }
                                     // Spaces alone pass the browser's "required": empty the field so it shows.
                                     if (!firstName.trim()) setFirstName('');
                                     if (!lastName.trim()) setLastName('');

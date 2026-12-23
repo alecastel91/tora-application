@@ -1,5 +1,6 @@
 'use client';
 
+import { getJson } from './getJson';
 import { useState } from 'react';
 import { ROLE_COLORS } from '@/lib/roleColors';
 
@@ -47,10 +48,7 @@ type Action = 'dismiss' | 'review' | 'action';
 
 /** Fetch the moderation queue through an admin proxy endpoint. */
 export async function fetchReports(endpoint: string): Promise<Report[]> {
-  const res = await fetch(endpoint, { credentials: 'include', cache: 'no-store' });
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
-  return data.reports;
+  return (await getJson<{ reports: Report[] }>(endpoint)).reports;
 }
 
 const STATUS_STYLE: Record<Report['status'], string> = {

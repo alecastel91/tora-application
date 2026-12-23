@@ -3,7 +3,8 @@
 import { useState } from 'react';
 import { roleName } from '@/lib/roleName';
 import { timeAgo } from './timeAgo';
-import { instagramUrl } from './instagramUrl';
+import { getJson } from './getJson';
+import { profileLink } from './profileLinks';
 import { TH, TD, HEAD, Avatar, roleDot } from './ui';
 
 /**
@@ -30,10 +31,7 @@ export type PendingProfile = {
 const ENDPOINT = '/api/admin/verification/queue';
 
 export async function fetchVerificationQueue(): Promise<PendingProfile[]> {
-  const res = await fetch(ENDPOINT, { credentials: 'include', cache: 'no-store' });
-  const data = await res.json();
-  if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
-  return data.pending || [];
+  return (await getJson<{ pending?: PendingProfile[] }>(ENDPOINT)).pending || [];
 }
 
 const dmSent = (p: PendingProfile) => p.verifyStatus === 'PENDING_REVIEW';
@@ -72,9 +70,13 @@ export function VerificationView({ queue, onChange, loadError, isDesktop }: {
     setBusy(null);
   };
 
-  const instagram = (p: PendingProfile) => (p.instagram
-    ? <a href={instagramUrl(p.instagram)} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()} className="text-infrared hover:underline">{p.instagram}</a>
-    : <span className="text-amber-300/80">no Instagram on profile</span>);
+  const instagram = (p: PendingProfile) => {
+    if (!p.instagram?.trim()) return <span className="text-amber-300/80">no Instagram on profile</span>;
+    const href = profileLink('instagram', p.instagram, p.role);
+    return href
+      ? <a href={href} target="_blank" rel="noopener noreferrer nofollow" className="text-infrared hover:underline">{p.instagram}</a>
+      : <span className="text-white/60">{p.instagram}</span>;
+  };
 
   const status = (p: PendingProfile) => (
     <span className={dmSent(p) ? 'text-white' : 'text-white/55'}>

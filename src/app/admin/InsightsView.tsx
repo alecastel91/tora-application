@@ -1,5 +1,6 @@
 'use client';
 
+import { getJson } from './getJson';
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { ROLE_COLORS } from '@/lib/roleColors';
 import { Ranking, ROLES } from './RecapView';
@@ -86,13 +87,6 @@ const pill = (on: boolean) =>
 const n = (v: number | null | undefined) => (v == null ? '—' : v.toLocaleString('en-US'));
 const pct = (part: number, whole: number) => (whole > 0 ? `${Math.round((part / whole) * 100)}%` : '—');
 const day = (iso: string | null) => (iso ? iso.slice(0, 10) : '—');
-
-async function getJson<T>(url: string): Promise<T> {
-  const res = await fetch(url, { credentials: 'include', cache: 'no-store' });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
-  return data as T;
-}
 
 function Kpi({ label, value, sub }: { label: string; value: string; sub?: string }) {
   return (

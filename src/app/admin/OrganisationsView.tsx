@@ -1,5 +1,6 @@
 'use client';
 
+import { getJson } from './getJson';
 import { useEffect, useState } from 'react';
 
 /**
@@ -48,19 +49,11 @@ export function OrganisationsView() {
   const [detail, setDetail] = useState<Record<string, OrgDetail>>({});
   const [busy, setBusy] = useState<string | null>(null);
 
-  async function getJson<T>(url: string, init?: RequestInit): Promise<T> {
-    const res = await fetch(url, { credentials: 'include', cache: 'no-store', ...init });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
-    return data as T;
-  }
-
   const load = async () => {
     try { setOrgs((await getJson<{ organisations: OrgRow[] }>('/api/admin/organisations')).organisations); }
     catch (e) { setError(e instanceof Error ? e.message : 'Failed to load'); }
   };
   // Once on mount: load only calls state setters, which never change.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { load(); }, []);
 
   const loadDetail = async (id: string) => {
