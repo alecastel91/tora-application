@@ -13,6 +13,7 @@ import { trackEvent } from "@/lib/plausible";
 import { reportLostApplication } from "@/lib/reportFailure";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { normLang } from "@/lib/langCode";
+import { GENRES, sameGenre, suggestGenres, typedGenres } from "@/lib/genres";
 import { PROMOTER_KINDS, isRadio, inviteRole } from "@/lib/promoterKind";
 
 // Create a dummy Supabase client with placeholder values for build time
@@ -174,7 +175,6 @@ const countryCodes = [
     { code: "+263", country: "ZW", name: "Zimbabwe" },
 ];
 
-// Genres data (matching main TORA app)
 // Common provider typos (a real applicant bounced on "@gmail.con"): the form
 // offers the fix with one tap, it never changes the address silently.
 const DOMAIN_TYPOS: Record<string, string> = {
@@ -189,45 +189,6 @@ const suggestEmailFix = (email: string): string | null => {
 
 // Both email fields: no auto-capitals or autocorrect on phones.
 const emailInputProps = { inputMode: 'email', autoCapitalize: 'none', autoCorrect: 'off', spellCheck: false } as const;
-
-const genresList = [
-    "Afro House",
-    "Afrobeat",
-    "Amapiano",
-    "Ambient",
-    "Bass",
-    "Dancehall",
-    "Deep House",
-    "Disco",
-    "Downtempo",
-    "Drum & Bass",
-    "Dub Techno",
-    "Dubstep",
-    "EBM",
-    "Electro",
-    "Experimental",
-    "Funk/Soul",
-    "Garage",
-    "Hardcore",
-    "Hip Hop",
-    "House",
-    "IDM",
-    "Industrial",
-    "Italo Disco",
-    "Jazz",
-    "Jungle",
-    "Melodic Techno",
-    "Minimal",
-    "Noise",
-    "Pop",
-    "Progressive House",
-    "Psytrance",
-    "R&B",
-    "Reggaeton",
-    "Tech House",
-    "Techno",
-    "Trance"
-];
 
 // Location data
 
@@ -412,21 +373,23 @@ export function ApplicationForm({ onSubmit, onStepChange }: ApplicationFormProps
         releaseLock();
     };
 
-    // Add the current "Other" input as a tracked custom genre (deduped, case-insensitive).
-    const addOtherGenre = () => {
-        const g = otherGenre.trim();
-        if (!g) return;
-        const dup = [...genres, ...otherGenres].some((x) => x.toLowerCase() === g.toLowerCase());
-        if (!dup) setOtherGenres((prev) => [...prev, g]);
+    // Adds typed or suggested genres, each under its usual spelling: one from
+    // the grid is ticked there, the rest are tracked as custom entries.
+    const addGenres = (added: string[]) => {
+        const all = [...genres, ...otherGenres];
+        for (const g of added) if (!all.some((x) => sameGenre(x, g))) all.push(g);
+        setGenres(all.filter((g) => GENRES.includes(g)));
+        setOtherGenres(all.filter((g) => !GENRES.includes(g)));
         setOtherGenre("");
     };
+    const addOtherGenre = () => addGenres(typedGenres(otherGenre));
+    const genreSuggestions = suggestGenres(otherGenre, [...genres, ...otherGenres]);
 
     // Grid selections + custom entries, plus any text still in the input that
     // wasn't committed with "+" — used for both validation and submission.
     const collectGenres = () => {
         const all = [...genres, ...otherGenres];
-        const pending = otherGenre.trim();
-        if (pending && !all.some((x) => x.toLowerCase() === pending.toLowerCase())) all.push(pending);
+        for (const g of typedGenres(otherGenre)) if (!all.some((x) => sameGenre(x, g))) all.push(g);
         return all;
     };
 
@@ -1215,7 +1178,7 @@ export function ApplicationForm({ onSubmit, onStepChange }: ApplicationFormProps
 
                                         {/* Genre selection grid */}
                                         <div className="grid grid-cols-2 gap-3 mb-4">
-                                            {genresList.map((genre) => (
+                                            {GENRES.map((genre) => (
                                                 <button
                                                     key={genre}
                                                     type="button"
@@ -1261,6 +1224,21 @@ export function ApplicationForm({ onSubmit, onStepChange }: ApplicationFormProps
                                                     +
                                                 </button>
                                             </div>
+
+                                            {genreSuggestions.length > 0 && (
+                                                <div className="flex flex-wrap gap-2 justify-center mt-3">
+                                                    {genreSuggestions.map((g) => (
+                                                        <button
+                                                            key={g}
+                                                            type="button"
+                                                            onClick={() => addGenres([g])}
+                                                            className="px-3 py-2 border border-white/20 bg-white/5 text-white/80 text-sm font-medium tracking-wide transition-colors hover:border-infrared hover:text-white"
+                                                        >
+                                                            {g}
+                                                        </button>
+                                                    ))}
+                                                </div>
+                                            )}
 
                                             <p className="text-white/40 text-xs tracking-wide mt-2">{t('add_other_hint')}</p>
 
