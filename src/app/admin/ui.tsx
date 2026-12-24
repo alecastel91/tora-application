@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { roleColor } from '@/lib/roleColors';
 
 // Shared by the admin views, so every list looks the same: list tags, detail
@@ -15,12 +16,13 @@ const initials = (name: string) => name.trim().split(/\s+/).map(w => w[0] || '')
 /** Members type these links: only http(s) counts, never javascript: or data:. */
 export const isWebUrl = (v: unknown): v is string => typeof v === 'string' && /^https?:\/\/\S+$/i.test(v.trim());
 
-/** The profile photo when there is one, else the initials. */
+/** The profile photo when there is one and it loads, else the initials. */
 export function Avatar({ name, src, big = false }: { name: string; src?: string | null; big?: boolean }) {
+    const [failedSrc, setFailedSrc] = useState<string | null>(null);
     const size = big ? 'h-12 w-12 text-lg' : 'h-8 w-8 text-xs';
-    return isWebUrl(src)
+    return isWebUrl(src) && src !== failedSrc
         // eslint-disable-next-line @next/next/no-img-element -- any host a profile points at; next/image needs each one listed
-        ? <img src={src} alt="" loading="lazy" referrerPolicy="no-referrer" className={`${size} flex-none rounded-full object-cover`} />
+        ? <img src={src} alt="" loading="lazy" onError={() => setFailedSrc(src)} referrerPolicy="no-referrer" className={`${size} flex-none rounded-full object-cover`} />
         : <div className={`${size} grid flex-none place-items-center rounded-full border border-white/10 bg-white/[0.06] text-white/60`} style={HEAD}>{initials(name)}</div>;
 }
 

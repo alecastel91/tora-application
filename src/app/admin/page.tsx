@@ -64,6 +64,8 @@ export interface Application {
     first_name: string;
     last_name: string;
     profile_name: string;
+    // The member's own profile photo, once they signed up and chose one (backend).
+    avatar?: string | null;
     email: string;
     zone: string;
     country: string;
@@ -1306,7 +1308,7 @@ export default function AdminDashboard() {
         return (
             <>
                 <div className="mb-4 flex items-start gap-3">
-                    <Avatar name={nameOf(app)} big />
+                    <Avatar name={nameOf(app)} src={app.avatar} big />
                     <div className="min-w-0 flex-1">
                         <h2 className="break-words text-2xl font-bold uppercase leading-tight tracking-wide" style={HEAD}>{nameOf(app)}</h2>
                         <div className="mt-1.5 flex flex-wrap gap-1.5 text-xs text-white/60">
@@ -1378,19 +1380,19 @@ export default function AdminDashboard() {
                 onKeyDown={(e) => {
                     if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); setSelectedId(row.id); }
                 }}
-                className={`cursor-pointer transition-colors duration-500 ${on || flashId === row.id ? 'bg-infrared/[0.07]' : 'hover:bg-white/[0.03]'}`}
+                className={`h-[61px] cursor-pointer transition-colors duration-500 ${on || flashId === row.id ? 'bg-infrared/[0.07]' : 'hover:bg-white/[0.03]'}`}
             >
                 <td className={`${TD} ${on ? 'shadow-[inset_2px_0_0_#FF3366]' : ''}`}>
-                    <div className="flex min-w-0 max-w-[240px] items-center gap-2.5">
+                    <div className="flex min-w-0 max-w-[340px] items-center gap-2.5">
                         <Avatar name={d.profile.name} src={d.profile.avatar} />
                         <div className="min-w-0">
-                            <div className="truncate font-semibold">{d.profile.name}</div>
+                            <div className="flex items-center gap-2"><span className="truncate font-semibold">{d.profile.name}</span>{addedByTag}</div>
                             <div className="truncate text-xs text-white/40">{draftContactName(d)}</div>
                         </div>
                     </div>
                 </td>
                 <td className={TD}>
-                    <div className="flex flex-wrap items-center gap-1.5 text-sm text-white/65">{roleDot('Artist')}Artist{addedByTag}</div>
+                    <div className="flex flex-wrap items-center gap-1.5 text-sm text-white/65">{roleDot('Artist')}Artist</div>
                 </td>
                 <td className={`${TD} hidden whitespace-nowrap text-sm text-white/40 2xl:table-cell`}>{[d.profile.city, d.profile.country].filter(Boolean).join(', ')}</td>
                 <td className={`${TD} hidden whitespace-nowrap text-sm text-white/40 lg:table-cell`}>
@@ -1411,11 +1413,11 @@ export default function AdminDashboard() {
                     <div className="flex items-center gap-1.5">
                         {roleDot('Artist')}
                         <span className="truncate font-semibold">{d.profile.name}</span>
+                        {addedByTag}
                     </div>
                     <div className="truncate text-xs text-white/40">
                         {['Artist', filter === 'all' ? DRAFT_STAGE_LABEL[row.stage] : null, `by ${draftBy(d)}`, timeAgo(row.at)].filter(Boolean).join(' · ')}
                     </div>
-                    <div className="mt-1 flex flex-wrap gap-1">{addedByTag}</div>
                 </div>
             </div>
         );
@@ -1629,11 +1631,11 @@ export default function AdminDashboard() {
                                                     onKeyDown={(e) => {
                                                         if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); setSelectedId(app.id); }
                                                     }}
-                                                    className={`cursor-pointer transition-colors duration-500 ${on || flashId === app.id ? 'bg-infrared/[0.07]' : 'hover:bg-white/[0.03]'}`}
+                                                    className={`h-[61px] cursor-pointer transition-colors duration-500 ${on || flashId === app.id ? 'bg-infrared/[0.07]' : 'hover:bg-white/[0.03]'}`}
                                                 >
                                                     <td className={`${TD} ${on ? 'shadow-[inset_2px_0_0_#FF3366]' : ''}`}>
                                                         <div className="flex min-w-0 max-w-[240px] items-center gap-2.5">
-                                                            <Avatar name={nameOf(app)} />
+                                                            <Avatar name={nameOf(app)} src={app.avatar} />
                                                             <div className="min-w-0">
                                                                 <div className="truncate font-semibold">{nameOf(app)}</div>
                                                                 <div className="truncate text-xs text-white/40">{app.first_name} {app.last_name}</div>
@@ -1671,7 +1673,7 @@ export default function AdminDashboard() {
                                             onClick={() => setSelectedId(app.id)}
                                             className={`flex items-center gap-3 border-b border-white/[0.08] py-3 transition-colors duration-500 ${flashId === app.id ? 'bg-infrared/[0.07]' : ''}`}
                                         >
-                                            <Avatar name={nameOf(app)} />
+                                            <Avatar name={nameOf(app)} src={app.avatar} />
                                             <div className="min-w-0 flex-1">
                                                 <div className="flex items-center gap-1.5">
                                                     {roleDot(app.role)}
