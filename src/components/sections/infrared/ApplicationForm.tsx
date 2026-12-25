@@ -1267,7 +1267,7 @@ export function ApplicationForm({ onSubmit, onStepChange }: ApplicationFormProps
                                         </div>
 
                                         <p className={`text-xs tracking-wide ${onlyCustomGenres ? 'text-infrared' : 'text-white/40'}`}>
-                                            {onlyCustomGenres ? t('select_one_from_list') : (genres.length + otherGenres.length) === 0 ? t('select_at_least_one') : `${genres.length + otherGenres.length} ${(genres.length + otherGenres.length) === 1 ? t('genres_selected') : t('genres_selected_plural')} ${t('genres_selected_text')}`}
+                                            {onlyCustomGenres ? t('select_one_from_list') : (genres.length + otherGenres.length) === 0 ? t('select_at_least_one') : `${genres.length + otherGenres.length} ${(genres.length + otherGenres.length) === 1 ? `${t('genres_selected')} ${t('genres_selected_text')}` : `${t('genres_selected_plural')} ${t('genres_selected_text_plural')}`}`}
                                         </p>
                                     </div>
                                     <div className="flex space-x-4 w-full justify-center">
