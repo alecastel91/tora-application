@@ -37,7 +37,7 @@ export type PublicProfile = {
   sets: MediaItem[];
   releases: Release[];
   videos: MediaItem[];
-  highlights: { venue: string; city: string | null; artist?: string | null; year: string | number | null; raUrl: string | null }[];
+  highlights: { venue: string; city: string | null; artist?: string | null; year: string | number | null; raUrl: string | null; flyer?: string | null }[];
   pressPhotos: { url: string; credit: string | null }[];
   pressKit: { files: { id: string; title: string; url: string }[]; photos: { url: string; credit: string | null }[] } | null;
   // Role details (null / empty where they don't apply).

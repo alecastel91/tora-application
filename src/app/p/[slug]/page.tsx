@@ -377,8 +377,14 @@ export default async function PublicProfilePage({ params }: Params) {
               <div className="mb-1.5"><H2><T k="highlights" /></H2></div>
               <ShowFirst items={p.highlights.map((h, i) => {
                   const ra = safeHttpUrl(h.raUrl);
+                  const flyer = safeHttpUrl(h.flyer);
                   return (
                     <li key={`${h.venue}-${h.year}-${i}`} className="flex items-center gap-3 border-b border-[#1C1C24] py-3">
+                      {flyer && (
+                        <a href={flyer} target="_blank" rel="noopener noreferrer" className="block shrink-0">
+                          <Img src={flyer} alt={`${h.venue}, flyer`} loading="lazy" className="block h-[60px] w-12 rounded-md border border-[#23232C] object-cover" />
+                        </a>
+                      )}
                       <span className="min-w-0 flex-1 text-[15px] font-medium">
                         {ra ? <a href={ra} target="_blank" rel="noopener noreferrer" className="text-[#F4F4F6] hover:text-[#FF3366]">{h.venue}</a> : h.venue}
                       </span>
