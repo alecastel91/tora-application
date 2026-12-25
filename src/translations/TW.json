@@ -48,7 +48,7 @@
   "add_other_hint": "輸入風格後點選 + 新增",
   "remove": "移除",
   "genres": "曲風",
-  "select_at_least_one": "至少選擇一個曲風",
+  "select_at_least_one": "至少選擇一種曲風",
   "select_one_from_list": "請從清單中至少選擇一種曲風",
   "genres_selected": "種",
   "genres_selected_plural": "種",
