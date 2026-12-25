@@ -228,7 +228,7 @@
     "note": "この招待はこのメールアドレスに紐づいており、90日後に有効期限が切れます。",
     "founding": "TORAの一般公開前に、ファウンディングメンバーにご応募ください。",
     "footReason": "このメールは、{{inviterName}}さんがあなたをTORAに招待したためお送りしています。",
-    "agency": "{{inviterName}}さんから、TORAの{{agency}}への参加招待が届いています。"
+    "agency": "{{inviterName}}さんが、TORA上の{{agency}}にあなたを招待しました。"
   },
   "premiumConfirmed": {
     "subject": "TORAのサブスクリプションが有効になりました",
