@@ -49,6 +49,7 @@
   "remove": "移除",
   "genres": "音乐类型",
   "select_at_least_one": "至少选择一个音乐类型",
+  "select_one_from_list": "请从列表中至少选择一个音乐类型",
   "genres_selected": "种",
   "genres_selected_plural": "种",
   "genres_selected_text": "已选择",

@@ -263,7 +263,9 @@ export function ApplicationForm({ onSubmit, onStepChange }: ApplicationFormProps
             if (raw && !fresh) localStorage.removeItem(DRAFT_KEY); // stale or old-format — don't let PII linger
             if (fresh) {
                 const d = JSON.parse(w.v);
-                if (typeof d.step === "number") setStep(d.step);
+                // Past the genre step without a genre from the list: back to it.
+                const listGenre = Array.isArray(d.genres) && d.genres.some((g: string) => GENRES.includes(g));
+                if (typeof d.step === "number") setStep(d.step > 4 && !listGenre ? 4 : d.step);
                 if (d.role) { setRole(d.role); draftRole = d.role; }
                 if (d.countryCode) setCountryCode(d.countryCode);
                 if (d.phoneNumber) setPhoneNumber(d.phoneNumber);
@@ -392,6 +394,10 @@ export function ApplicationForm({ onSubmit, onStepChange }: ApplicationFormProps
         for (const g of typedGenres(otherGenre)) if (!all.some((x) => sameGenre(x, g))) all.push(g);
         return all;
     };
+    // At least one from the main list: search, matches and request filters work
+    // on those, and a custom one alone ("Multi-Genre") says nothing to them.
+    const hasListGenre = collectGenres().some((g) => GENRES.includes(g));
+    const onlyCustomGenres = otherGenres.length > 0 && !hasListGenre;
 
     // Applicants paste whatever Instagram had in the address bar — a profile
     // URL, a post, or (seen in the wild) a DM thread. Verification matches on a
@@ -1166,7 +1172,7 @@ export function ApplicationForm({ onSubmit, onStepChange }: ApplicationFormProps
                                 className="mx-auto flex flex-col items-center"
                                 style={{ width: '328px' }}
                             >
-                                <form onSubmit={(e) => { e.preventDefault(); if (collectGenres().length > 0) nextStep(); }} className="space-y-10 w-full flex flex-col items-center">
+                                <form onSubmit={(e) => { e.preventDefault(); if (hasListGenre) nextStep(); }} className="space-y-10 w-full flex flex-col items-center">
                                     <div className="w-full text-center">
                                         <motion.p
                                             initial={{ opacity: 0, y: -10 }}
@@ -1260,8 +1266,8 @@ export function ApplicationForm({ onSubmit, onStepChange }: ApplicationFormProps
                                             )}
                                         </div>
 
-                                        <p className="text-white/40 text-xs tracking-wide">
-                                            {(genres.length + otherGenres.length) === 0 ? t('select_at_least_one') : `${genres.length + otherGenres.length} ${(genres.length + otherGenres.length) === 1 ? t('genres_selected') : t('genres_selected_plural')} ${t('genres_selected_text')}`}
+                                        <p className={`text-xs tracking-wide ${onlyCustomGenres ? 'text-infrared' : 'text-white/40'}`}>
+                                            {onlyCustomGenres ? t('select_one_from_list') : (genres.length + otherGenres.length) === 0 ? t('select_at_least_one') : `${genres.length + otherGenres.length} ${(genres.length + otherGenres.length) === 1 ? t('genres_selected') : t('genres_selected_plural')} ${t('genres_selected_text')}`}
                                         </p>
                                     </div>
                                     <div className="flex space-x-4 w-full justify-center">

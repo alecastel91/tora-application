@@ -49,6 +49,7 @@
   "remove": "移除",
   "genres": "曲風",
   "select_at_least_one": "至少選擇一個曲風",
+  "select_one_from_list": "請從列表中至少選擇一個曲風",
   "genres_selected": "種",
   "genres_selected_plural": "種",
   "genres_selected_text": "已選擇",

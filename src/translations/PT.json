@@ -49,6 +49,7 @@
   "remove": "Remover",
   "genres": "Gêneros",
   "select_at_least_one": "Selecione pelo menos um gênero",
+  "select_one_from_list": "Selecione pelo menos um gênero da lista",
   "genres_selected": "gênero",
   "genres_selected_plural": "gêneros",
   "genres_selected_text": "selecionado",
